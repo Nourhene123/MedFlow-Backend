@@ -41,7 +41,7 @@ class CustomLoginView(TokenObtainPairView):
     
 
 class AssignRoleView(APIView):
-    permission_classes = [permissions.IsAdminUser]  # Seuls les admins peuvent accéder
+    permission_classes = [permissions.IsAdminUser]  
 
     def post(self, request, user_id):
         user = User.objects.get(id=user_id)
