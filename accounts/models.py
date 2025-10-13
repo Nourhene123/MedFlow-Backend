@@ -35,11 +35,11 @@ class User(AbstractUser):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     tenant = models.ForeignKey('clinics.Clinic', null=True, blank=True, on_delete=models.SET_NULL, related_name='users')
+    phone_number = models.CharField(max_length=20, null=True, blank=True)
 
-    # Supprimez username des champs requis
-    username = None  # Désactive l'utilisation de username
+    username = models.CharField(max_length=150, unique=True, default='')
     USERNAME_FIELD = 'email'
-    REQUIRED_FIELDS = ['role']  # Ajoute role comme champ requis
+    REQUIRED_FIELDS = ['username', 'role']  # Ajoute username et role comme champs requis
 
     objects = CustomUserManager()  # Utilisez le gestionnaire personnalisé
 

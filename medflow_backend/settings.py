@@ -62,6 +62,7 @@ ROOT_URLCONF = "medflow_backend.urls"
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",  
+    "http://localhost:5173",
 ]
 
 SIMPLE_JWT = {
