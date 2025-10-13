@@ -1,0 +1,43 @@
+stages:
+  - build
+  - test
+  - docker
+
+variables:
+  DOCKER_IMAGE: $DOCKER_USERNAME/med-flow-server
+
+before_script:
+  - python --version
+  - pip install --upgrade pip
+
+build:
+  stage: build
+  image: python:3.11
+  script:
+    - pip install -r requirements.txt
+    - python manage.py collectstatic --noinput
+  artifacts:
+    paths:
+      - staticfiles/
+
+test:
+  stage: test
+  image: python:3.11
+  script:
+    - pip install -r requirements.txt
+    - python manage.py migrate --noinput
+    - python manage.py test
+
+deploy:
+  stage: docker
+  image: docker:24.0.5
+  services:
+    - docker:24.0.5-dind
+  script:
+    - docker build -t $DOCKER_IMAGE:$CI_COMMIT_SHORT_SHA -t $DOCKER_IMAGE:latest .
+    - docker push $DOCKER_IMAGE:$CI_COMMIT_SHORT_SHA
+    - docker push $DOCKER_IMAGE:latest
+  only:
+    - main
+  dependencies:
+    - build
