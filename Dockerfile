@@ -20,4 +20,4 @@ RUN python manage.py collectstatic --noinput || echo "No static files to collect
 
 EXPOSE 8000
 
-CMD ["gunicorn", "med_flow_server.wsgi:application", "--bind", "0.0.0.0:8000"]
+CMD ["gunicorn", "medflow_backend.wsgi:application", "--bind", "0.0.0.0:8000"]
