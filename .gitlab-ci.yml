@@ -23,6 +23,13 @@ build:
 test:
   stage: test
   image: python:3.11
+  services:
+    - postgres:17
+  variables:
+    POSTGRES_DB: medflowdb
+    POSTGRES_USER: medflow_user
+    POSTGRES_PASSWORD: pass123
+    DB_HOST: postgres
   script:
     - pip install -r requirements.txt
     - python manage.py migrate --noinput
