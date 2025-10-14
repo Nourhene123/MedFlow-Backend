@@ -26,7 +26,7 @@ test:
   services:
     - postgres:17
   variables:
-    POSTGRES_DB: medflowdb
+    POSTGRES_DB: medflow_db
     POSTGRES_USER: medflow_user
     POSTGRES_PASSWORD: pass123
     DB_HOST: postgres

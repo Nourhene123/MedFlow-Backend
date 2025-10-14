@@ -38,6 +38,7 @@ nosetests.xml
 coverage.xml
 *.cover
 *.py,cover
+.env
 
 # Migrations (optional, if you want to ignore them)
 # **/migrations/
@@ -47,3 +48,4 @@ coverage.xml
 *.swo
 *.bak
 *.tmp
+.env

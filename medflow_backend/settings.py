@@ -93,18 +93,17 @@ WSGI_APPLICATION = "medflow_backend.wsgi.application"
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'medflow_db',
-        'USER': 'medflow_user',
-        'PASSWORD': 'pass123',
-        'HOST': 'localhost',
-        'PORT': '5432',
-        'OPTIONS': {
-            'client_encoding': 'UTF8',  # Force l'encodage à UTF-8
-        },
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.getenv("POSTGRES_DB", "medflow_db"),
+        "USER": os.getenv("POSTGRES_USER", "medflow_user"),
+        "PASSWORD": os.getenv("POSTGRES_PASSWORD", "pass123"),
+        "HOST": os.getenv("DB_HOST", "localhost"),
+        "PORT": os.getenv("DB_PORT", "5432"),
     }
 }
+
+ALLOWED_HOSTS = ["*", "localhost", "127.0.0.1"]
 
 # medflow_backend/settings.py
 REST_FRAMEWORK = {
