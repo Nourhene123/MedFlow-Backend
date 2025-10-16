@@ -61,7 +61,11 @@ class User(AbstractBaseUser, PermissionsMixin):
     def __str__(self):
         return self.email
     
-class Admin(User):
+class Admin():
+    user_type = models.CharField(max_length=20, default='ADMIN')
+    email = models.EmailField(unique=True)
+    firstname = models.CharField(max_length=100, blank=True)
+    lastname = models.CharField(max_length=100, blank=True)
     is_super_admin = models.BooleanField(default=True)
     last_login_time = models.DateTimeField(null=True, blank=True)
 

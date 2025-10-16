@@ -18,13 +18,13 @@ def create_default_admin(sender, **kwargs):
     admin_password = os.getenv("ADMIN_PASSWORD", "admin123")
 
     try:
-        if not User.objects.filter(email=admin_email).exists():
+        if not Admin.objects.filter(email=admin_email).exists():
             Admin.objects.create_superuser(
                 email=admin_email,
                 firstname="Admin",
                 lastname="Admin",
                 password=admin_password,
-                user_type="ADMIN",   # use user_type (your model) not 'role'
+                user_type="ADMIN",
                 is_active=True,
                 is_super_admin=True
             )
