@@ -30,5 +30,4 @@ def create_default_admin(sender, **kwargs):
         else:
             print(f"Admin already exists: {admin_email}")
     except (OperationalError, ProgrammingError):
-        # DB may not be ready during some operations; skip silently
         pass

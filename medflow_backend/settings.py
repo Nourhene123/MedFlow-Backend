@@ -41,10 +41,8 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     'clinique',
-    #'patients',
-    #'appointments',
-    #'consultations',
-    #'billing',
+    'medical',
+    'billing',
     'rest_framework',           # Ajoutez des virgules ici
     'rest_framework_simplejwt', # et ici
     'corsheaders',             # et ici
