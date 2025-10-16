@@ -49,6 +49,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
     clinique = models.ForeignKey("clinique.Clinique", on_delete=models.CASCADE)
+    is_super_admin = models.BooleanField(default=False)
 
     objects = CustomUserManager()
 
@@ -61,14 +62,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     def __str__(self):
         return self.email
     
-class Admin():
-    user_type = models.CharField(max_length=20, default='ADMIN')
-    email = models.EmailField(unique=True)
-    firstname = models.CharField(max_length=100, blank=True)
-    lastname = models.CharField(max_length=100, blank=True)
-    is_super_admin = models.BooleanField(default=True)
-    last_login_time = models.DateTimeField(null=True, blank=True)
-
+class Admin(User):
     class Meta:
         verbose_name = "Admin"
 
