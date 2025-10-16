@@ -4,8 +4,6 @@ from django.contrib.auth import get_user_model
 from django.db.utils import OperationalError, ProgrammingError
 import os
 
-from accounts.models import Admin
-
 User = get_user_model()
 
 @receiver(post_migrate)
@@ -18,13 +16,13 @@ def create_default_admin(sender, **kwargs):
     admin_password = os.getenv("ADMIN_PASSWORD", "admin123")
 
     try:
-        if not Admin.objects.filter(email=admin_email).exists():
-            Admin.objects.create_superuser(
+        if not User.objects.filter(email=admin_email).exists():
+            User.objects.create_superuser(
                 email=admin_email,
                 firstname="Admin",
                 lastname="Admin",
                 password=admin_password,
-                user_type="ADMIN",
+                user_type="ADMIN", 
                 is_active=True,
                 is_super_admin=True
             )
