@@ -1,0 +1,166 @@
+@startuml MedFlow
+
+' ============================
+' ENUMS
+' ============================
+
+enum PaymentStatus {
+  PAID
+  UNPAID
+  PENDING
+  REFUNDED
+}
+
+enum permissions {
+  gérer_utilisateurs
+  gérer_rendezvous
+  gérer_factures
+  gérer_patients
+  voir_statistiques
+}
+
+enum ConsultationStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+' ============================
+' CLASSES
+' ============================
+
+class User {
+  +email: string
+  +password: string
+  +firstName: string
+  +lastName: string
+  +phone: string
+  +gender: string
+  +address: string
+  +dateOfBirth: Date
+  +permissions: Permission[]
+  +isActive: boolean
+  +createdAt: DateTime
+  +updatedAt: DateTime
+}
+
+class Manager extends User {
+  +department: string
+  +canApprove: boolean
+}
+
+class Admin extends User {
+  +isSuperAdmin: boolean
+  +lastLogin: DateTime
+}
+
+class Clinique {
+  +name: string
+  +address: string
+  +phone: string
+  +email: string
+  +tenantId: string
+  +createdAt: DateTime
+}
+
+class Medecin extends User {
+  +speciality: string
+  +consultationFee: float
+  +experienceYears: int
+  +availability: string
+}
+
+class Receptionniste extends User {
+  +workShift: string
+  +deskNumber: string
+}
+
+class Patient extends User {
+  +bloodType: string
+  +emergencyContact: string
+  +insuranceProvider: string
+  +insuranceNumber: string
+  +ficheMedical: Fichemedicale
+}
+
+class Fichemedicale {
+  +taille: float
+  +poids: float
+  +allergies: string
+  +antecedentsMedicaux: string
+  +groupeSanguin: string
+  +notes: string
+  +updatedAt: DateTime
+}
+
+class Consultation {
+  +date: DateTime
+  +notes: string
+  +symptoms: string
+  +diagnosis: string
+  +status: ConsultationStatus
+  +durationMinutes: int
+  +roomNumber: string
+}
+
+class Ordonnance {
+  +content: string
+  +pdfUrl: string
+  +createdAt: DateTime
+  +validUntil: DateTime
+}
+
+class Facture {
+  +amount: float
+  +status: PaymentStatus
+  +createdAt: DateTime
+  +paymentDate: DateTime
+  +paymentMethod: string
+  +description: string
+}
+
+class AssistantIA {
+  +modelName: string
+  +version: string
+  +accuracy: float
+  +lastUpdated: DateTime
+  +predict(symptoms: string[]): string[]
+}
+
+class Traitement {
+  +name: string
+  +description: string
+  +duration: string
+  +cost: float
+  +dosage: string
+  +frequency: string
+}
+
+class Medicament {
+  +name: string
+  +cost: float
+  +form: string
+  +dosage: string
+  +manufacturer: string
+  +expirationDate: Date
+}
+
+' ============================
+' ASSOCIATIONS
+' ============================
+
+Clinique "1" -- "*" User : "appartient à"
+Manager "1" -- "1" Clinique : "gère"
+Medecin "1" -- "*" Consultation : "effectue"
+Patient "1" -- "*" Consultation : "a"
+Consultation "1" -- "1" Ordonnance : "génère"
+Patient "1" -- "*" Facture : "reçoit"
+Receptionniste "1" -- "*" Facture : "génère"
+Consultation "1" -- "1" Facture : "lié à"
+Patient "1" -- "1" Fichemedicale : "possède"
+Consultation "1" -- "*" Traitement : "inclut"
+Ordonnance "1" -- "*" Medicament : "contient"
+
+@enduml

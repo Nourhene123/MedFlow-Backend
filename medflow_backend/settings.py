@@ -14,6 +14,9 @@ from pathlib import Path
 from datetime import timedelta
 import os
 
+from dotenv import load_dotenv
+load_dotenv()
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -37,15 +40,15 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    'accounts',
-    'clinics',
-    'patients',
-    'appointments',
-    'consultations',
-    'billing',
+    'clinique',
+    #'patients',
+    #'appointments',
+    #'consultations',
+    #'billing',
     'rest_framework',           # Ajoutez des virgules ici
     'rest_framework_simplejwt', # et ici
     'corsheaders',             # et ici
+    'accounts.apps.AccountsConfig',
 ]
 
 MIDDLEWARE = [

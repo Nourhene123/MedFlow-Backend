@@ -1,6 +1,36 @@
 # Med-Flow-Server
 
+## Before starting
 
+Every developper need to create a .env file that contains enviromment variables for local database tests.
+Example of .env : 
+
+```
+POSTGRES_DB=db_name
+POSTGRES_USER=db_username
+POSTGRES_PASSWORD=db_password
+DB_HOST=localhost
+DB_PORT=5432
+```
+
+and then activate your python virtual enviroment : 
+```
+.venv\Scripts\Activate
+```
+after that download dependencies in requuiements.txt : 
+```
+pip install -r requirements.txt
+```
+then run the migrations : 
+```
+python manage.py makemigrations
+
+python manage.py migrate
+```
+finnaly run the server : 
+```
+python manage.py runserver
+```
 
 ## Getting started
 

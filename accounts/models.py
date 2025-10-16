@@ -1,67 +1,101 @@
 # accounts/models.py
+from django.utils import timezone
 from django.db import models
-from django.contrib.auth.models import AbstractUser, BaseUserManager
+from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.utils.translation import gettext_lazy as _
 
-class RoleEnum(models.TextChoices):
-    ADMIN = 'ADMIN', 'Admin'
-    DOCTOR = 'DOCTOR', 'Médecin'
-    RECEPTIONIST = 'RECEPTIONIST', 'Réceptionniste'
-    PATIENT = 'PATIENT', 'Patient'
+from clinique.models import Clinique
 
-class CustomUserManager(BaseUserManager):  # Changez models.Manager en BaseUserManager
-    def create_user(self, email, password, role, **extra_fields):
+class CustomUserManager(BaseUserManager):
+    def create_user(self, email, password=None, **extra_fields):
         if not email:
-            raise ValueError(_('L\'email doit être défini'))
-        email = self.normalize_email(email)  # Maintenant disponible grâce à BaseUserManager
-        user = self.model(email=email, role=role, **extra_fields)
+            raise ValueError("L'email doit être défini")
+        email = self.normalize_email(email)
+        user = self.model(email=email, **extra_fields)
         user.set_password(password)
+        user.is_active = True
         user.save(using=self._db)
         return user
 
-    def create_superuser(self, email, password, role, **extra_fields):
+    def create_superuser(self, email, password=None, **extra_fields):
+        """
+        Used only for the initial Admin creation.
+        """
         extra_fields.setdefault('is_staff', True)
         extra_fields.setdefault('is_superuser', True)
-        if extra_fields.get('is_staff') is not True:
-            raise ValueError(_('Le superutilisateur doit avoir is_staff=True.'))
-        if extra_fields.get('is_superuser') is not True:
-            raise ValueError(_('Le superutilisateur doit avoir is_superuser=True.'))
-        return self.create_user(email, password, role, **extra_fields)
+        extra_fields.setdefault('is_active', True)
 
-class User(AbstractUser):
-    id = models.AutoField(primary_key=True)
+        return self.create_user(email, password, **extra_fields)
+    
+class User(AbstractBaseUser, PermissionsMixin):
+    USER_TYPES = [
+        ('ADMIN', 'Admin'),
+        ('MANAGER', 'Manager'),
+        ('DOCTOR', 'Médecin'),
+        ('RECEPTIONIST', 'Réceptionniste'),
+        ('PATIENT', 'Patient'),
+    ]
+    user_type = models.CharField(max_length=20, choices=USER_TYPES)
     email = models.EmailField(unique=True)
-    role = models.CharField(max_length=20, choices=RoleEnum.choices)
-    created_at = models.DateTimeField(auto_now_add=True)
+    firstname = models.CharField(max_length=100, blank=True)
+    lastname = models.CharField(max_length=100, blank=True)
+    phone = models.CharField(max_length=20, blank=True)
+    gender = models.CharField(max_length=20, blank=True)
+    address = models.TextField(blank=True)
+    date_of_birth = models.DateField(null=True, blank=True)
+
+    is_active = models.BooleanField(default=True)
+    is_staff = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
-    tenant = models.ForeignKey('clinics.Clinic', null=True, blank=True, on_delete=models.SET_NULL, related_name='users')
+    clinique = models.ForeignKey("clinique.Clinique", on_delete=models.CASCADE)
 
-    # Supprimez username des champs requis
-    username = None  # Désactive l'utilisation de username
+    objects = CustomUserManager()
+
     USERNAME_FIELD = 'email'
-    REQUIRED_FIELDS = ['role']  # Ajoute role comme champ requis
-
-    objects = CustomUserManager()  # Utilisez le gestionnaire personnalisé
-
-    # Related_names uniques pour groups/permissions (bien, conservé)
-    groups = models.ManyToManyField(
-        'auth.Group',
-        related_name='medflow_users_groups',
-        blank=True,
-        help_text='The groups this user belongs to.',
-        verbose_name='groups',
-    )
-    user_permissions = models.ManyToManyField(
-        'auth.Permission',
-        related_name='medflow_users_permissions',
-        blank=True,
-        help_text='Specific permissions for this user.',
-        verbose_name='user permissions',
-    )
-
-    def change_password(self, new_password):
-        self.set_password(new_password)
-        self.save()
+    REQUIRED_FIELDS = []
 
     class Meta:
-        db_table = 'users'
+        abstract = False
+
+    def __str__(self):
+        return self.email
+    
+class Admin(User):
+    is_super_admin = models.BooleanField(default=True)
+    last_login_time = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Admin"
+
+class Manager(User):
+    class Meta:
+        verbose_name = "Manager"
+
+
+class Medecin(User):
+    speciality = models.CharField(max_length=100)
+    consultation_fee = models.FloatField(default=0.0)
+    experience_years = models.PositiveIntegerField(default=0)
+    availability = models.CharField(max_length=100)
+
+    class Meta:
+        verbose_name = "Médecin"
+
+
+class Receptionniste(User):
+    work_shift = models.CharField(max_length=100)
+    desk_number = models.CharField(max_length=20)
+
+    class Meta:
+        verbose_name = "Réceptionniste"
+
+
+class Patient(User):
+    blood_type = models.CharField(max_length=5, blank=True)
+    emergency_contact = models.CharField(max_length=100, blank=True)
+    insurance_provider = models.CharField(max_length=100, blank=True)
+    insurance_number = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        verbose_name = "Patient"
