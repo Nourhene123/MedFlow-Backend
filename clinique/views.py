@@ -10,3 +10,8 @@ class CliniqueCreateView(generics.CreateAPIView):
     queryset = Clinique.objects.all()
     serializer_class = CliniqueSerializer
     permission_classes = [IsAuthenticated,IsAdminUserType]
+
+class CliniqueDeleteView(generics.DestroyAPIView):
+    queryset = Clinique.objects.all()
+    serializer_class = CliniqueSerializer
+    permission_classes = [IsAuthenticated, IsAdminUserType]

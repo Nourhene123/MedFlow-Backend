@@ -10,11 +10,12 @@ RUN apt-get update && apt-get install -y \
     libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt /app/
-RUN pip install --upgrade pip 
-RUN pip install -r requirements.txt
+COPY requirements.txt ./
 
-COPY . /app/
+RUN pip install --upgrade pip \
+    && pip install -r requirements.txt
+
+COPY . .
 
 RUN python manage.py collectstatic --noinput || echo "No static files to collect"
 

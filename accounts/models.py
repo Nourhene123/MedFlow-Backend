@@ -1,30 +1,40 @@
 # accounts/models.py
+from enum import Enum
 from django.utils import timezone
 from django.db import models
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
-from django.utils.translation import gettext_lazy as _
+from django.contrib.postgres.fields import ArrayField
 
-from clinique.models import Clinique
+class PermissionEnum(Enum):
+    VIEW_PATIENTS = "VIEW_PATIENTS"
+    MANAGE_APPOINTMENTS = "MANAGE_APPOINTMENTS"
+    EDIT_CLINIC_INFO = "EDIT_CLINIC_INFO"
+    VIEW_FINANCIAL_REPORTS = "VIEW_FINANCIAL_REPORTS"
+    MANAGE_STAFF = "MANAGE_STAFF"
+    ADD_USER = "ADD_USER"
+    VIEW_USER = "VIEW_USER"
+    UPDATE_USER = "UPDATE_USER"
+    DELETE_USER = "DELETE_USER"
+
+    @classmethod
+    def choices(cls):
+        """Return choices usable in model fields: (value, name)"""
+        return [(member.value, member.name) for member in cls]
 
 class CustomUserManager(BaseUserManager):
     def create_user(self, email, password=None, **extra_fields):
         if not email:
-            raise ValueError("L'email doit être défini")
+            raise ValueError("Email must be provided")
         email = self.normalize_email(email)
         user = self.model(email=email, **extra_fields)
         user.set_password(password)
-        user.is_active = True
         user.save(using=self._db)
         return user
 
     def create_superuser(self, email, password=None, **extra_fields):
-        """
-        Used only for the initial Admin creation.
-        """
         extra_fields.setdefault('is_staff', True)
         extra_fields.setdefault('is_superuser', True)
-        extra_fields.setdefault('is_active', True)
-
+        extra_fields.setdefault('user_type', 'ADMIN')
         return self.create_user(email, password, **extra_fields)
     
 class User(AbstractBaseUser, PermissionsMixin):
@@ -35,7 +45,6 @@ class User(AbstractBaseUser, PermissionsMixin):
         ('RECEPTIONIST', 'Réceptionniste'),
         ('PATIENT', 'Patient'),
     ]
-    user_type = models.CharField(max_length=20, choices=USER_TYPES)
     email = models.EmailField(unique=True)
     firstname = models.CharField(max_length=100, blank=True)
     lastname = models.CharField(max_length=100, blank=True)
@@ -44,12 +53,20 @@ class User(AbstractBaseUser, PermissionsMixin):
     address = models.TextField(blank=True)
     date_of_birth = models.DateField(null=True, blank=True)
 
+    user_type = models.CharField(max_length=20, choices=USER_TYPES)
+    clinique = models.ForeignKey("clinique.Clinique", on_delete=models.CASCADE, null=True, blank=True)
+    
+    permissions = ArrayField(
+        models.CharField(max_length=50, choices=[(tag.value, tag.name) for tag in PermissionEnum]),
+        default=list,
+        blank=True
+    )
+
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
+    is_super_admin = models.BooleanField(default=False)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
-    clinique = models.ForeignKey("clinique.Clinique", on_delete=models.CASCADE)
-    is_super_admin = models.BooleanField(default=False)
 
     objects = CustomUserManager()
 
@@ -58,9 +75,29 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     class Meta:
         abstract = False
+    
+    def has_permission_code(self, perm_code: str):
+        """
+        Check if the user has a given permission code.
+        Managers (user_type == 'MANAGER') are considered to have full control by design.
+        """
+        if self.user_type == 'MANAGER' or self.is_superuser:
+            return True
+        return perm_code in (self.permissions or [])
 
-    def __str__(self):
-        return self.email
+    def add_permission(self, perm_code: str):
+        """Add an enum permission if not present."""
+        if perm_code not in (self.permissions or []):
+            self.permissions = list(self.permissions or []) + [perm_code]
+            self.save(update_fields=['permissions'])
+
+    def remove_permission(self, perm_code: str):
+        """Remove an enum permission if present."""
+        current = list(self.permissions or [])
+        if perm_code in current:
+            current.remove(perm_code)
+            self.permissions = current
+            self.save(update_fields=['permissions'])
     
 class Admin(User):
     class Meta:

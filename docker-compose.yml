@@ -1,5 +1,5 @@
 services:
-  web:
+  med-flow-backend:
     build: .
     command: gunicorn medflow_backend.wsgi:application --bind 0.0.0.0:8000
     volumes:
@@ -9,9 +9,9 @@ services:
     env_file:
       - .env
     depends_on:
-      - db
+      - medflow_db
 
-  db:
+  medflow_db:
     image: postgres:15
     environment:
       POSTGRES_DB: medflowdb

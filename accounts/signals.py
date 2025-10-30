@@ -1,3 +1,4 @@
+# accounts/signals.py
 from django.db.models.signals import post_migrate
 from django.dispatch import receiver
 from django.contrib.auth import get_user_model
@@ -8,7 +9,7 @@ User = get_user_model()
 
 @receiver(post_migrate)
 def create_default_admin(sender, **kwargs):
-    # Only run when the accounts app has just been migrated
+    # Only create the default admin when the accounts app migrations run.
     if getattr(sender, "name", "") != "accounts":
         return
 
@@ -19,15 +20,13 @@ def create_default_admin(sender, **kwargs):
         if not User.objects.filter(email=admin_email).exists():
             User.objects.create_superuser(
                 email=admin_email,
+                password=admin_password,
                 firstname="Admin",
                 lastname="Admin",
-                password=admin_password,
-                user_type="ADMIN", 
+                user_type="ADMIN",
                 is_active=True,
                 is_super_admin=True
             )
             print(f"Default admin created: {admin_email}")
-        else:
-            print(f"Admin already exists: {admin_email}")
     except (OperationalError, ProgrammingError):
         pass
