@@ -1,9 +1,10 @@
-# accounts/views.py
 from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework.permissions import IsAuthenticated
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework import viewsets, status, generics
 from rest_framework.response import Response
 from rest_framework.decorators import action
+from rest_framework import serializers
 from .serializers import (
     CustomTokenObtainPairSerializer, ManagerCreateSerializer,
     UserSerializer, PermissionActionSerializer
@@ -22,6 +23,17 @@ class ManagerCreateView(generics.CreateAPIView):
     queryset = Manager.objects.all()
     serializer_class = ManagerCreateSerializer
     permission_classes = [IsAuthenticated, IsAdminUserType]  
+class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        
+        # AJOUTE LE RÔLE DANS LE TOKEN
+        token['user_type'] = user.user_type  # ou user.role
+        token['email'] = user.email
+        token['user_id'] = user.id
+        
+        return token
 
 class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects.all()

@@ -1,6 +1,6 @@
-# accounts/permissions.py
 from rest_framework import permissions
 from .models import PermissionEnum
+from rest_framework import permissions
 
 class IsAdminUserType(permissions.BasePermission):
     def has_permission(self, request, view):
@@ -37,3 +37,15 @@ class HasEnumPermission(permissions.BasePermission):
             return True
 
         return user.has_permission_code(required)
+class IsCliniqueAdmin(permissions.BasePermission):
+    def has_permission(self, request, view):
+        if not request.user.is_authenticated:
+            return False
+        # Pour les vues de liste/création
+        if view.action in ['list', 'create']:
+            return request.user.user_type == 'admin'  # ou ton champ
+        return True
+
+    def has_object_permission(self, request, view, obj):
+        # Pour update/delete → doit être admin de CETTE clinique
+        return request.user in obj.admins.all()

@@ -1,3 +1,7 @@
 from django.contrib import admin
+from .models import Clinique
 
-# Register your models here.
+@admin.register(Clinique)
+class CliniqueAdmin(admin.ModelAdmin):
+    list_display = ('name', 'tenant_id', 'email')
+    filter_horizontal = ('admins',)
