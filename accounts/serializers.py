@@ -33,7 +33,8 @@ class ManagerCreateSerializer(serializers.ModelSerializer):
     clinique_id = serializers.PrimaryKeyRelatedField(
         queryset=Clinique.objects.all(), 
         source='clinique', 
-        write_only=True
+        write_only=True,
+        required=False
     )
 
     class Meta:

@@ -18,11 +18,11 @@ class LoginView(TokenObtainPairView):
 
 class ManagerCreateView(generics.CreateAPIView):
     """
-    Endpoint to create a Manager (only accessible to Admins).
+    Create a Manager – only Admins.
     """
-    queryset = Manager.objects.all()
+    queryset = User.objects.all()                   
     serializer_class = ManagerCreateSerializer
-    permission_classes = [IsAuthenticated, IsAdminUserType]  
+    permission_classes = [IsAuthenticated, IsAdminUserType]
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     @classmethod
     def get_token(cls, user):

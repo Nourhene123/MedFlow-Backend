@@ -1,7 +1,10 @@
-from rest_framework import generics, permissions
+from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from .models import Clinique
 from .serializers import CliniqueSerializer
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+from accounts.models import User
 
 class CliniqueListView(generics.ListAPIView):
     queryset = Clinique.objects.all()
@@ -23,3 +26,58 @@ class CliniqueDeleteView(generics.DestroyAPIView):
     queryset = Clinique.objects.all()
     permission_classes = [permissions.IsAuthenticated]
     lookup_field = 'pk'
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def assign_managers_to_clinique(request, pk):
+    try:
+        clinique = Clinique.objects.get(pk=pk)
+    except Clinique.DoesNotExist:
+        return Response({'error': 'Clinique non trouvée'}, status=status.HTTP_404_NOT_FOUND)
+
+    if not request.user.is_superuser:
+        return Response({'error': 'Accès refusé'}, status=status.HTTP_403_FORBIDDEN)
+
+    manager_ids = request.data.get('manager_ids', [])
+    if not manager_ids:
+        return Response({'error': 'Aucun manager spécifié'}, status=status.HTTP_400_BAD_REQUEST)
+
+    managers = User.objects.filter(id__in=manager_ids, user_type='MANAGER')
+    if managers.count() != len(manager_ids):
+        return Response({'error': 'Certains utilisateurs ne sont pas des managers'}, status=status.HTTP_400_BAD_REQUEST)
+
+    clinique.admins.add(*managers)
+    clinique.save()
+
+    return Response({
+        'message': 'Managers assignés avec succès',
+        'clinique': CliniqueSerializer(clinique).data
+    }, status=status.HTTP_200_OK)
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def assign_clinics_to_manager(request, pk):
+    try:
+        manager = User.objects.get(pk=pk)
+    except User.DoesNotExist:
+        return Response({'error': 'Manager non trouvé'}, status=status.HTTP_404_NOT_FOUND)
+
+    if manager.user_type != 'MANAGER':
+        return Response({'error': 'Cet utilisateur n\'est pas un manager'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if not request.user.is_superuser:
+        return Response({'error': 'Accès refusé'}, status=status.HTTP_403_FORBIDDEN)
+
+    clinic_ids = request.data.get('clinic_ids', [])
+    if not isinstance(clinic_ids, list):
+        return Response({'error': 'clinic_ids doit être une liste'}, status=status.HTTP_400_BAD_REQUEST)
+
+    clinics = Clinique.objects.filter(id__in=clinic_ids)
+    if clinics.count() != len(clinic_ids):
+        return Response({'error': 'Certaines cliniques n\'existent pas'}, status=status.HTTP_400_BAD_REQUEST)
+
+    manager.cliniques_administrees.set(clinics)
+
+    return Response({
+        'message': 'Cliniques assignées avec succès',
+    }, status=status.HTTP_200_OK)

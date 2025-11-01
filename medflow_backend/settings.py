@@ -106,7 +106,6 @@ DATABASES = {
 
 ALLOWED_HOSTS = ["*", "localhost", "127.0.0.1"]
 
-# medflow_backend/settings.py
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',  # Activez JWT
