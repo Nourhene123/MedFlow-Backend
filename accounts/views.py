@@ -4,13 +4,18 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework import viewsets, status, generics
 from rest_framework.response import Response
 from rest_framework.decorators import action
+from .serializers import MedecinSerializer,PatientSerializer,ReceptionnisteSerializer,ReceptionnisteCreateSerializer
 from rest_framework import serializers
 from .serializers import (
     CustomTokenObtainPairSerializer, ManagerCreateSerializer,
-    UserSerializer, PermissionActionSerializer
+    UserSerializer, PermissionActionSerializer, PatientCreateSerializer
 )
-from .models import PermissionEnum, User, Manager
+from rest_framework.decorators import api_view, permission_classes
+from .serializers import MedecinCreateSerializer
 from .permissions import IsManagerUserType, HasEnumPermission, IsAdminUserType
+from django.shortcuts import get_object_or_404
+
+from .models import User, Manager, Medecin, PermissionEnum,Patient,Receptionniste
 
 class LoginView(TokenObtainPairView):
     permission_classes = []
@@ -28,8 +33,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     def get_token(cls, user):
         token = super().get_token(user)
         
-        # AJOUTE LE RÔLE DANS LE TOKEN
-        token['user_type'] = user.user_type  # ou user.role
+        token['user_type'] = user.user_type 
         token['email'] = user.email
         token['user_id'] = user.id
         
@@ -75,3 +79,224 @@ class UserViewSet(viewsets.ModelViewSet):
         permission = serializer.validated_data['permission']
         user.remove_permission(permission)
         return Response({'message': f'{permission} removed from {user.email}.'}, status=status.HTTP_200_OK)
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def current_user_view(request):
+    user = request.user
+
+    # Vérifie que l'utilisateur a une clinique
+    clinique_data = None
+    if hasattr(user, 'clinique') and user.clinique:
+        clinique_data = {
+            "id": user.clinique.id,
+            "name": user.clinique.name
+        }
+
+    return Response({
+        "id": user.id,
+        "email": user.email,
+        "user_type": user.user_type,
+        "clinique": clinique_data  
+    })
+@api_view(['POST'])
+@permission_classes([IsAuthenticated, HasEnumPermission])
+def create_medecin_view(request):
+    if not request.user.has_permission_code('ADD_USER'):
+        return Response(
+            {"error": "Permission refusée. ADD_USER requis."},
+            status=status.HTTP_403_FORBIDDEN
+        )
+
+    if request.user.user_type != 'MANAGER':
+        return Response({"error": "Seul un manager peut créer un médecin."}, status=403)
+
+    # Vérifie la clinique
+    try:
+        if hasattr(request.user, 'clinique') and request.user.clinique:
+            manager_clinique = request.user.clinique
+        elif hasattr(request.user, 'cliniques_administrees'):
+            manager_clinique = request.user.cliniques_administrees.first()
+        else:
+            return Response(
+                {"error": "Aucune clinique associée au manager. Contactez l'admin."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if not manager_clinique:
+            return Response(
+                {"error": "Aucune clinique associée au manager."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+    except Exception as e:
+        return Response({"error": f"Erreur interne: {str(e)}"}, status=500)
+
+  
+    data = request.data.copy()
+    data['clinique'] = manager_clinique.id
+
+    serializer = MedecinCreateSerializer(data=data)
+    if serializer.is_valid():
+        doctor = serializer.save()
+        return Response({
+            "message": "Médecin créé avec succès",
+            "doctor": {
+                "id": doctor.id,
+                "email": doctor.email,
+                "fullname": f"{doctor.firstname} {doctor.lastname}",
+                "clinique": manager_clinique.name
+            }
+        }, status=status.HTTP_201_CREATED)
+
+    print("ERREURS:", serializer.errors)
+    return Response({
+        "error": "Données invalides",
+        "details": serializer.errors
+    }, status=status.HTTP_400_BAD_REQUEST)
+@api_view(['PATCH'])
+@permission_classes([IsAuthenticated, HasEnumPermission])
+def update_medecin_view(request, pk):
+    medecin = get_object_or_404(Medecin, pk=pk)
+    if not request.user.has_permission_code('UPDATE_USER'):
+        return Response({"error": "UPDATE_USER requis"}, status=403)
+    serializer = MedecinCreateSerializer(medecin, data=request.data, partial=True)
+    if serializer.is_valid():
+        serializer.save()
+        return Response({"message": "Médecin mis à jour"})
+    return Response(serializer.errors, status=400)
+
+@api_view(['DELETE'])
+@permission_classes([IsAuthenticated, HasEnumPermission])
+def delete_medecin_view(request, pk):
+    medecin = get_object_or_404(Medecin, pk=pk)
+    if not request.user.has_permission_code('DELETE_USER'):
+        return Response({"error": "DELETE_USER requis"}, status=403)
+    medecin.delete()
+    return Response(status=204)
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def list_medecins_view(request):
+    medecins = Medecin.objects.all()
+    serializer = MedecinSerializer(medecins, many=True)
+    return Response(serializer.data)
+# === PATIENTS ===
+@api_view(['POST'])
+@permission_classes([IsAuthenticated, HasEnumPermission])
+def create_patient_view(request):
+    if not request.user.has_permission_code('ADD_USER'):
+        return Response({"error": "ADD_USER requis"}, status=403)
+
+    print("=== DEBUG REQUEST DATA ===")
+    print("Raw data:", request.data)
+    print("User:", request.user.email)
+
+    serializer = PatientCreateSerializer(data=request.data)
+    if serializer.is_valid():
+        print("VALIDATED DATA:", serializer.validated_data)
+        patient = serializer.save()
+        return Response({
+            "message": "Patient créé",
+            "patient": {
+                "id": patient.id,
+                "email": patient.email,
+                "fullname": f"{patient.firstname} {patient.lastname}"
+            }
+        }, status=201)
+    else:
+        print("=== VALIDATION ERRORS ===")
+        print("Errors:", serializer.errors)
+        return Response({
+            "error": "Données invalides",
+            "details": serializer.errors
+        }, status=400)
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def list_patients_view(request):
+    # Filtrer par clinique du manager connecté
+    queryset = Patient.objects.all()
+    if request.user.user_type == 'MANAGER':
+        queryset = queryset.filter(clinique__in=request.user.cliniques_administrees.all())
+    serializer = PatientSerializer(queryset, many=True)
+    return Response(serializer.data)
+
+
+@api_view(['PATCH'])
+@permission_classes([IsAuthenticated, HasEnumPermission])
+def update_patient_view(request, pk):
+    patient = get_object_or_404(Patient, pk=pk)
+    if not request.user.has_permission_code('UPDATE_USER'):
+        return Response({"error": "UPDATE_USER requis"}, status=403)
+
+    serializer = PatientCreateSerializer(patient, data=request.data, partial=True)
+    if serializer.is_valid():
+        serializer.save()
+        return Response({"message": "Patient mis à jour"})
+    print("ERREURS PATCH:", serializer.errors)  
+    return Response(serializer.errors, status=400)
+
+@api_view(['DELETE'])
+@permission_classes([IsAuthenticated, HasEnumPermission])
+def delete_patient_view(request, pk):
+    patient = get_object_or_404(Patient, pk=pk)
+    if not request.user.has_permission_code('DELETE_USER'):
+        return Response({"error": "DELETE_USER requis"}, status=403)
+
+    patient.delete()
+    return Response(status=204)
+
+
+# === RÉCEPTIONNISTES ===
+@api_view(['POST'])
+@permission_classes([IsAuthenticated, HasEnumPermission])
+def create_receptionniste_view(request):
+    if not request.user.has_permission_code('ADD_USER'):
+        return Response({"error": "ADD_USER requis"}, status=403)
+
+    serializer = ReceptionnisteCreateSerializer(data=request.data)
+    if serializer.is_valid():
+        recep = serializer.save()
+        return Response({
+            "message": "Réceptionniste créée",
+            "receptionniste": {
+                "id": recep.id,
+                "email": recep.email,
+                "fullname": f"{recep.firstname} {recep.lastname}"
+            }
+        }, status=201)
+    return Response(serializer.errors, status=400)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def list_receptionnistes_view(request):
+    queryset = Receptionniste.objects.all()
+    if request.user.user_type == 'MANAGER':
+        queryset = queryset.filter(clinique__in=request.user.cliniques_administrees.all())
+    serializer = ReceptionnisteSerializer(queryset, many=True)
+    return Response(serializer.data)
+
+
+@api_view(['PATCH'])
+@permission_classes([IsAuthenticated, HasEnumPermission])
+def update_receptionniste_view(request, pk):
+    recep = get_object_or_404(Receptionniste, pk=pk)
+    if not request.user.has_permission_code('UPDATE_USER'):
+        return Response({"error": "UPDATE_USER requis"}, status=403)
+
+    serializer = ReceptionnisteCreateSerializer(recep, data=request.data, partial=True)
+    if serializer.is_valid():
+        serializer.save()
+        return Response({"message": "Réceptionniste mise à jour"})
+    return Response(serializer.errors, status=400)
+
+
+@api_view(['DELETE'])
+@permission_classes([IsAuthenticated, HasEnumPermission])
+def delete_receptionniste_view(request, pk):
+    recep = get_object_or_404(Receptionniste, pk=pk)
+    if not request.user.has_permission_code('DELETE_USER'):
+        return Response({"error": "DELETE_USER requis"}, status=403)
+
+    recep.delete()
+    return Response(status=204)

@@ -81,3 +81,18 @@ def assign_clinics_to_manager(request, pk):
     return Response({
         'message': 'Cliniques assignées avec succès',
     }, status=status.HTTP_200_OK)
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def get_manager_clinics(request, pk):
+    # Vérifie que c'est le manager ou un superadmin
+    if request.user.id != pk and request.user.user_type != 'SUPERADMIN':
+        return Response({"error": "Accès refusé"}, status=status.HTTP_403_FORBIDDEN)
+
+    try:
+        manager = User.objects.get(id=pk, user_type='MANAGER')
+    except User.DoesNotExist:
+        return Response({"error": "Manager non trouvé"}, status=status.HTTP_404_NOT_FOUND)
+
+    cliniques = manager.cliniques_administrees.all()
+    serializer = CliniqueSerializer(cliniques, many=True)
+    return Response(serializer.data)

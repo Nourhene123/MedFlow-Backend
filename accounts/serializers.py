@@ -89,3 +89,145 @@ class UserSerializer(serializers.ModelSerializer):
             instance.set_password(password)
         instance.save()
         return instance
+
+# serializers.py
+class MedecinCreateSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True, required=True)
+
+    class Meta:
+        model = Medecin
+        fields = [
+            'email', 'password', 'firstname', 'lastname', 'phone',
+            'speciality', 'consultation_fee', 'experience_years',
+            'availability', 'clinique'
+        ]
+
+    def create(self, validated_data):
+        password = validated_data.pop('password')
+        clinique = validated_data.pop('clinique')  
+
+        doctor = Medecin(**validated_data)
+        doctor.user_type = 'DOCTOR'
+        doctor.clinique = clinique
+        doctor.set_password(password)
+        doctor.save()
+        return doctor
+
+    def update(self, instance, validated_data):
+        # Ne pas toucher à l'email
+        validated_data.pop('email', None)
+        validated_data.pop('password', None)
+        return super().update(instance, validated_data)
+class MedecinSerializer(serializers.ModelSerializer):
+    clinique_name = serializers.CharField(source='clinique.name', read_only=True)
+    fullname = serializers.CharField(source='get_full_name', read_only=True)
+
+    class Meta:
+        model = Medecin
+        fields = [
+            'id', 'email', 'firstname', 'lastname', 'phone',
+            'speciality', 'consultation_fee', 'experience_years',
+            'availability', 'clinique', 'clinique_name', 'fullname'
+        ]
+        read_only_fields = ['id', 'clinique_name', 'fullname']
+class PatientCreateSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField(
+        write_only=True,
+        min_length=6,
+        required=False,      # NON REQUIS EN UPDATE
+        allow_blank=True     # PERMET ""
+    )
+    firstname = serializers.CharField(max_length=100)
+    lastname = serializers.CharField(max_length=100)
+    phone = serializers.CharField(max_length=20, allow_blank=True)
+    gender = serializers.CharField(max_length=20, allow_blank=True)
+    date_of_birth = serializers.DateField(required=False, allow_null=True)
+    address = serializers.CharField(allow_blank=True)
+    blood_type = serializers.CharField(max_length=5, allow_blank=True)
+    emergency_contact = serializers.CharField(max_length=100, allow_blank=True)
+    insurance_provider = serializers.CharField(max_length=100, allow_blank=True)
+    insurance_number = serializers.CharField(max_length=100, allow_blank=True)
+    
+    clinique_id = serializers.PrimaryKeyRelatedField(
+        queryset=Clinique.objects.all(),
+        source='clinique',
+        write_only=True,
+        required=True
+    )
+
+    def create(self, validated_data):
+        password = validated_data.pop('password')
+        patient = Patient(**validated_data)
+        patient.user_type = 'PATIENT'
+        patient.set_password(password)
+        patient.save()
+        return patient
+
+    def update(self, instance, validated_data):
+        password = validated_data.pop('password', None)  
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        if password:  # Seulement si fourni
+            instance.set_password(password)
+        instance.save()
+        return instance
+
+
+class PatientSerializer(serializers.ModelSerializer):
+    clinique_name = serializers.CharField(source='clinique.name', read_only=True)
+    fullname = serializers.CharField(source='get_full_name', read_only=True)
+
+    class Meta:
+        model = Patient
+        fields = [
+            'id', 'email', 'firstname', 'lastname', 'phone', 'gender',
+            'date_of_birth', 'blood_type', 'emergency_contact',
+            'insurance_provider', 'insurance_number',
+            'clinique', 'clinique_name', 'fullname'
+        ]
+
+
+# === RÉCEPTIONNISTE ===
+class ReceptionnisteCreateSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True, min_length=6)
+    firstname = serializers.CharField(max_length=100)
+    lastname = serializers.CharField(max_length=100)
+    phone = serializers.CharField(max_length=20, allow_blank=True)
+    work_shift = serializers.CharField(max_length=100)
+    desk_number = serializers.CharField(max_length=20)
+    clinique_id = serializers.PrimaryKeyRelatedField(
+        queryset=Clinique.objects.all(),
+        source='clinique',
+        write_only=True
+    )
+
+    def create(self, validated_data):
+        password = validated_data.pop('password')
+        recep = Receptionniste(**validated_data)
+        recep.user_type = 'RECEPTIONIST'
+        recep.set_password(password)
+        recep.save()
+        return recep
+
+    def update(self, instance, validated_data):
+        password = validated_data.pop('password', None)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        if password:
+            instance.set_password(password)
+        instance.save()
+        return instance
+
+
+class ReceptionnisteSerializer(serializers.ModelSerializer):
+    clinique_name = serializers.CharField(source='clinique.name', read_only=True)
+    fullname = serializers.CharField(source='get_full_name', read_only=True)
+
+    class Meta:
+        model = Receptionniste
+        fields = [
+            'id', 'email', 'firstname', 'lastname', 'phone',
+            'work_shift', 'desk_number', 'clinique', 'clinique_name', 'fullname'
+        ]
