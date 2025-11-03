@@ -56,31 +56,32 @@ def assign_managers_to_clinique(request, pk):
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
-def assign_clinics_to_manager(request, pk):
+def assign_managers_to_clinique(request, pk):
     try:
-        manager = User.objects.get(pk=pk)
-    except User.DoesNotExist:
-        return Response({'error': 'Manager non trouvé'}, status=status.HTTP_404_NOT_FOUND)
-
-    if manager.user_type != 'MANAGER':
-        return Response({'error': 'Cet utilisateur n\'est pas un manager'}, status=status.HTTP_400_BAD_REQUEST)
+        clinique = Clinique.objects.get(pk=pk)
+    except Clinique.DoesNotExist:
+        return Response({'error': 'Clinique non trouvée'}, status=status.HTTP_404_NOT_FOUND)
 
     if not request.user.is_superuser:
         return Response({'error': 'Accès refusé'}, status=status.HTTP_403_FORBIDDEN)
 
-    clinic_ids = request.data.get('clinic_ids', [])
-    if not isinstance(clinic_ids, list):
-        return Response({'error': 'clinic_ids doit être une liste'}, status=status.HTTP_400_BAD_REQUEST)
+    manager_ids = request.data.get('manager_ids', [])
+    if not manager_ids:
+        return Response({'error': 'Aucun manager spécifié'}, status=status.HTTP_400_BAD_REQUEST)
 
-    clinics = Clinique.objects.filter(id__in=clinic_ids)
-    if clinics.count() != len(clinic_ids):
-        return Response({'error': 'Certaines cliniques n\'existent pas'}, status=status.HTTP_400_BAD_REQUEST)
+    managers = User.objects.filter(id__in=manager_ids, user_type='MANAGER')
+    if managers.count() != len(manager_ids):
+        return Response({'error': 'Certains utilisateurs ne sont pas des managers'}, status=status.HTTP_400_BAD_REQUEST)
 
-    manager.cliniques_administrees.set(clinics)
+    clinique.managers.add(*managers)
+    clinique.save()
 
     return Response({
-        'message': 'Cliniques assignées avec succès',
+        'message': 'Managers assignés avec succès',
+        'clinique': CliniqueSerializer(clinique).data
     }, status=status.HTTP_200_OK)
+
+
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def get_manager_clinics(request, pk):
@@ -96,3 +97,17 @@ def get_manager_clinics(request, pk):
     cliniques = manager.cliniques_administrees.all()
     serializer = CliniqueSerializer(cliniques, many=True)
     return Response(serializer.data)
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def assign_clinics_to_manager(request, pk):
+    try:
+        manager = User.objects.get(pk=pk, user_type='MANAGER')
+    except User.DoesNotExist:
+        return Response({'error': 'Manager not found'}, status=status.HTTP_404_NOT_FOUND)
+
+    clinic_ids = request.data.get('clinic_ids', [])
+    clinics = Clinique.objects.filter(id__in=clinic_ids)
+
+    manager.cliniques_administrees.set(clinics)
+    return Response({'message': 'Clinics successfully assigned to manager'})

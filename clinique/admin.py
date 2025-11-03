@@ -4,4 +4,4 @@ from .models import Clinique
 @admin.register(Clinique)
 class CliniqueAdmin(admin.ModelAdmin):
     list_display = ('name', 'tenant_id', 'email')
-    filter_horizontal = ('admins',)
+    filter_horizontal = ('managers',)

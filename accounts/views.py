@@ -79,6 +79,22 @@ class UserViewSet(viewsets.ModelViewSet):
         permission = serializer.validated_data['permission']
         user.remove_permission(permission)
         return Response({'message': f'{permission} removed from {user.email}.'}, status=status.HTTP_200_OK)
+    
+    @action(detail=False, methods=['get'], url_path='by-type/(?P<user_type>[^/.]+)')
+    def get_by_user_type(self, request, user_type=None):
+        """
+        Example: GET /api/users/by-type/MANAGER/
+        """
+        valid_types = ['ADMIN', 'MANAGER', 'MEDECIN', 'RECEPTIONNISTE', 'PATIENT']
+        if user_type.upper() not in valid_types:
+            return Response(
+                {"error": f"Type d'utilisateur invalide. Choisir parmi {valid_types}."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        users = User.objects.filter(user_type=user_type.upper())
+        serializer = self.get_serializer(users, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])

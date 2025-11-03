@@ -12,12 +12,7 @@ class Clinique(models.Model):
     email = models.EmailField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
-    # Admins de la clinique
-    admins = models.ManyToManyField(
-        User,
-        related_name='cliniques_administrees',
-        blank=True
-    )
+    managers = models.ManyToManyField(User, related_name="cliniques_administrees", blank=True)
 
     def save(self, *args, **kwargs):
         # Génère tenant_id uniquement à la création
