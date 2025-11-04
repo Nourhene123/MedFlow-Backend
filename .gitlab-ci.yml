@@ -25,10 +25,10 @@ test:
   services:
     - postgres:17
   variables:
-    POSTGRES_DB: medflow_db
-    POSTGRES_USER: medflow_user
-    POSTGRES_PASSWORD: pass123
-    DB_HOST: postgres
+    DATABASE_NAME: medflow_db
+    DATABASE_USER: medflow_user
+    DATABASE_PASSWORD: pass123
+    DATABASE_HOST: postgres
   before_script:
     - python --version
     - pip install --upgrade pip
