@@ -28,16 +28,6 @@ class ManagerCreateView(generics.CreateAPIView):
     queryset = User.objects.all()                   
     serializer_class = ManagerCreateSerializer
     permission_classes = [IsAuthenticated, IsAdminUserType]
-class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
-    @classmethod
-    def get_token(cls, user):
-        token = super().get_token(user)
-        
-        token['user_type'] = user.user_type 
-        token['email'] = user.email
-        token['user_id'] = user.id
-        
-        return token
 
 class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects.all()
