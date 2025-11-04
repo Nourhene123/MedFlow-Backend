@@ -7,7 +7,7 @@ services:
     ports:
       - "8000:8000"
     env_file:
-      - .env
+      - .env.docker
     depends_on:
       - medflow_db
 
@@ -19,6 +19,25 @@ services:
       POSTGRES_PASSWORD: root
     volumes:
       - postgres_data:/var/lib/postgresql/data/
+  
+  med-flow-frontend:
+    build:
+      context: ../Med-Flow-Frontend
+      dockerfile: Dockerfile
+    container_name: med-flow-frontend
+    volumes:
+      - ../Med-Flow-Frontend:/app
+      - /app/node_modules
+    ports:
+      - "3000:3000"
+    env_file:
+      - ../Med-Flow-Frontend/.env.docker
+    depends_on:
+      - med-flow-backend
+    environment:
+      - NEXT_PUBLIC_BACKEND_URL=http://med-flow-backend:8000/api/
+      - NEXTAUTH_URL=http://localhost:3000
+    command: npm run dev
 
 volumes:
   postgres_data:
