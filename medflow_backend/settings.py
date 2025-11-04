@@ -96,9 +96,9 @@ WSGI_APPLICATION = "medflow_backend.wsgi.application"
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv('DATABASE_NAME', 'medflowdb'),
-        'USER': os.getenv('DATABASE_USER', 'badii'),
-        'PASSWORD': os.getenv('DATABASE_PASSWORD', 'root'),
+        'NAME': os.getenv('DATABASE_NAME', 'medflow_db'),
+        'USER': os.getenv('DATABASE_USER', 'medflow_user'),
+        'PASSWORD': os.getenv('DATABASE_PASSWORD', 'pass123'),
         'HOST': os.getenv('DATABASE_HOST', 'localhost'),
         'PORT': os.getenv('DATABASE_PORT', '5432'),
     }

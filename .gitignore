@@ -5,6 +5,8 @@ __pycache__/
 *.pyd
 *.pyc
 .env.docker
+.env
+
 # Django
 *.log
 *.pot
