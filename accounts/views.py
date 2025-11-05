@@ -10,11 +10,12 @@ from .serializers import (
     CustomTokenObtainPairSerializer, ManagerCreateSerializer,
     UserSerializer, PermissionActionSerializer, PatientCreateSerializer
 )
+from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework.decorators import api_view, permission_classes
 from .serializers import MedecinCreateSerializer
 from .permissions import IsManagerUserType, HasEnumPermission, IsAdminUserType
 from django.shortcuts import get_object_or_404
-
+from rest_framework.views import APIView
 from .models import User, Manager, Medecin, PermissionEnum,Patient,Receptionniste
 
 class LoginView(TokenObtainPairView):
@@ -28,6 +29,16 @@ class ManagerCreateView(generics.CreateAPIView):
     queryset = User.objects.all()                   
     serializer_class = ManagerCreateSerializer
     permission_classes = [IsAuthenticated, IsAdminUserType]
+class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        
+        token['user_type'] = user.user_type 
+        token['email'] = user.email
+        token['user_id'] = user.id
+        
+        return token
 
 class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects.all()
@@ -306,3 +317,17 @@ def delete_receptionniste_view(request, pk):
 
     recep.delete()
     return Response(status=204)
+
+
+class LogoutView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        try:
+            refresh_token = request.data["refresh"]
+            token = RefreshToken(refresh_token)
+            token.blacklist()
+            return Response({"message": "Successfully logged out"}, status=status.HTTP_205_RESET_CONTENT)
+        except Exception as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
