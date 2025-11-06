@@ -4,8 +4,6 @@ __pycache__/
 *.pyo
 *.pyd
 *.pyc
-.env.docker
-.env
 
 # Django
 *.log
@@ -51,3 +49,4 @@ coverage.xml
 *.bak
 *.tmp
 .env
+.env.docker
