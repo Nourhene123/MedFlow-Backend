@@ -13,9 +13,10 @@ from .serializers import (
 from rest_framework.decorators import api_view, permission_classes
 from .serializers import MedecinCreateSerializer
 from .permissions import IsManagerUserType, HasEnumPermission, IsAdminUserType
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, render, redirect
+from django.contrib import messages
 
-from .models import User, Manager, Medecin, PermissionEnum,Patient,Receptionniste
+from .models import User, Manager, Medecin, PermissionEnum,Patient,Receptionniste, Admin
 
 class LoginView(TokenObtainPairView):
     permission_classes = []
@@ -306,3 +307,87 @@ def delete_receptionniste_view(request, pk):
 
     recep.delete()
     return Response(status=204)
+
+
+# === ADMIN CREATION VIEW (HTML Template) ===
+def create_admin_view(request):
+    """
+    View to create an admin user via HTML form.
+    Accessible without authentication for initial setup.
+    """
+    if request.method == 'POST':
+        email = request.POST.get('email', '').strip()
+        password = request.POST.get('password', '').strip()
+        password_confirm = request.POST.get('password_confirm', '').strip()
+        firstname = request.POST.get('firstname', '').strip()
+        lastname = request.POST.get('lastname', '').strip()
+        phone = request.POST.get('phone', '').strip()
+        
+        # Validation
+        errors = []
+        
+        if not email:
+            errors.append('Email is required.')
+        elif User.objects.filter(email=email).exists():
+            errors.append('A user with this email already exists.')
+        
+        if not password:
+            errors.append('Password is required.')
+        elif len(password) < 6:
+            errors.append('Password must be at least 6 characters long.')
+        
+        if password != password_confirm:
+            errors.append('Passwords do not match.')
+        
+        if not firstname:
+            errors.append('First name is required.')
+        
+        if not lastname:
+            errors.append('Last name is required.')
+        
+        if errors:
+            return render(request, 'accounts/create_admin.html', {
+                'errors': errors,
+                'form_data': {
+                    'email': email,
+                    'firstname': firstname,
+                    'lastname': lastname,
+                    'phone': phone,
+                }
+            })
+        
+        try:
+            # Create admin user
+            admin = Admin.objects.create_superuser(
+                email=email,
+                password=password,
+                firstname=firstname,
+                lastname=lastname,
+                phone=phone if phone else '',
+                user_type='ADMIN',
+                is_active=True,
+                is_staff=True,
+                is_superuser=True,
+                is_super_admin=True
+            )
+            
+            messages.success(request, f'Admin user "{admin.email}" created successfully!')
+            return render(request, 'accounts/create_admin.html', {
+                'success': True,
+                'admin_email': admin.email,
+                'message': f'Admin user created successfully! You can now login with email: {admin.email}'
+            })
+            
+        except Exception as e:
+            return render(request, 'accounts/create_admin.html', {
+                'errors': [f'Error creating admin user: {str(e)}'],
+                'form_data': {
+                    'email': email,
+                    'firstname': firstname,
+                    'lastname': lastname,
+                    'phone': phone,
+                }
+            })
+    
+    # GET request - show form
+    return render(request, 'accounts/create_admin.html')

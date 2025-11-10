@@ -1,8 +1,7 @@
 
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from .views import ManagerCreateView,current_user_view, LoginView, UserViewSet,create_medecin_view, delete_medecin_view,update_medecin_view,list_medecins_view,create_patient_view,list_patients_view,update_patient_view,delete_patient_view,create_receptionniste_view,list_receptionnistes_view,update_receptionniste_view,delete_receptionniste_view
-
+from .views import ManagerCreateView,current_user_view, LoginView, UserViewSet,create_medecin_view, delete_medecin_view,update_medecin_view,list_medecins_view,create_patient_view,list_patients_view,update_patient_view,delete_patient_view,create_receptionniste_view,list_receptionnistes_view,update_receptionniste_view,delete_receptionniste_view, create_admin_view
 
 
 router = DefaultRouter()
@@ -11,6 +10,7 @@ router.register('users', UserViewSet, basename='user')
 
 urlpatterns = [
     path('login/', LoginView.as_view(), name='login'),
+    path('create-admin/', create_admin_view, name='create_admin'),
     path('create-manager/', ManagerCreateView.as_view(), name='create_manager'),
     path('current-user/', current_user_view, name='current_user'),
     path('create-medecin/', create_medecin_view, name='create_medecin'),
