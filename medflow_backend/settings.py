@@ -149,14 +149,13 @@ def get_db_value(env_key, alt_key=None, default=''):
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("DATABASE_NAME", "medflow_db"),
+        # Prefer POSTGRES_DB if provided by the CI service; otherwise fallback to DATABASE_NAME; finally a safe default
+        "NAME": os.getenv("POSTGRES_DB", os.getenv("DATABASE_NAME", "medflow_db")),
         "USER": os.getenv("POSTGRES_USER", "postgres"),
         "PASSWORD": os.getenv("POSTGRES_PASSWORD", "NourFerchichi123*"),
         "HOST": os.getenv("DB_HOST", "localhost"),
         "PORT": os.getenv("DB_PORT", "5432"),
     }
-  
-
 }
 
 ALLOWED_HOSTS = ["*", "localhost", "127.0.0.1"]

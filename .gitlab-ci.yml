@@ -29,6 +29,8 @@ test:
     POSTGRES_USER: medflow_user
     POSTGRES_PASSWORD: pass123
     DB_HOST: postgres
+    POSTGRES_DB: medflow_db
+    DB_PORT: "5432"
   before_script:
     - python --version
     - pip install --upgrade pip
