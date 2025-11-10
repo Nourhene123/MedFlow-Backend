@@ -15,10 +15,30 @@ from datetime import timedelta
 import os
 
 from dotenv import load_dotenv
-load_dotenv()
+import io
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Load .env file with explicit UTF-8 encoding
+try:
+    env_path = BASE_DIR / '.env'
+    if env_path.exists():
+        with open(env_path, 'r', encoding='utf-8') as f:
+            load_dotenv(stream=io.StringIO(f.read()))
+    else:
+        load_dotenv()
+except (UnicodeDecodeError, UnicodeError):
+    # Fallback: try with latin-1 encoding if UTF-8 fails
+    try:
+        env_path = BASE_DIR / '.env'
+        if env_path.exists():
+            with open(env_path, 'r', encoding='latin-1', errors='replace') as f:
+                load_dotenv(stream=io.StringIO(f.read()))
+        else:
+            load_dotenv()
+    except:
+        load_dotenv()
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
@@ -47,6 +67,7 @@ INSTALLED_APPS = [
     'rest_framework_simplejwt', # et ici
     'corsheaders',             # et ici
     'accounts.apps.AccountsConfig',
+    'patient',
 ]
 
 MIDDLEWARE = [
@@ -93,14 +114,49 @@ WSGI_APPLICATION = "medflow_backend.wsgi.application"
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
+
+def get_db_value(env_key, alt_key=None, default=''):
+    """Safely get database environment variable with UTF-8 encoding."""
+    value = os.getenv(env_key) or (os.getenv(alt_key) if alt_key else None) or default
+    if not value:
+        return default
+    
+    # If value is bytes, decode it
+    if isinstance(value, bytes):
+        try:
+            return value.decode('utf-8')
+        except UnicodeDecodeError:
+            # Try latin-1 if UTF-8 fails (common on Windows)
+            return value.decode('latin-1').encode('utf-8', errors='replace').decode('utf-8')
+    
+    # If value is string, ensure it's valid UTF-8
+    if isinstance(value, str):
+        try:
+            # Try to encode/decode to ensure it's valid UTF-8
+            value.encode('utf-8')
+            return value
+        except UnicodeEncodeError:
+            # If encoding fails, it might contain invalid characters
+            # Try to fix by encoding as latin-1 first, then decode as utf-8
+            try:
+                return value.encode('latin-1').decode('utf-8', errors='replace')
+            except:
+                # Last resort: replace invalid characters
+                return value.encode('utf-8', errors='replace').decode('utf-8')
+    
+    return str(value)
+
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv('DATABASE_NAME', 'medflow_db'),
-        'USER': os.getenv('DATABASE_USER', 'medflow_user'),
-        'PASSWORD': os.getenv('DATABASE_PASSWORD', 'pass123'),
-        'HOST': os.getenv('DATABASE_HOST', 'localhost'),
-        'PORT': os.getenv('DATABASE_PORT', '5432'),
+        'NAME': get_db_value('DATABASE_NAME', 'POSTGRES_DB', 'medflow_db'),
+        'USER': get_db_value('DATABASE_USER', 'POSTGRES_USER', 'medflow_user'),
+        'PASSWORD': get_db_value('DATABASE_PASSWORD', 'POSTGRES_PASSWORD', 'pass123'),
+        'HOST': get_db_value('DATABASE_HOST', 'DB_HOST', 'localhost'),
+        'PORT': get_db_value('DATABASE_PORT', 'DB_PORT', '5432'),
+        'OPTIONS': {
+            'client_encoding': 'UTF8',
+        },
     }
 }
 
