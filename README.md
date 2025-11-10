@@ -6,11 +6,11 @@ Every developper need to create a .env file that contains enviromment variables 
 Example of .env : 
 
 ```
-POSTGRES_DB=db_name
-POSTGRES_USER=db_username
-POSTGRES_PASSWORD=db_password
-DB_HOST=localhost
-DB_PORT=5432
+DATABASE_NAME=db_name
+DATABASE_USER=db_username
+DATABASE_PASSWORD=db_password
+DATABASE_HOST=localhost
+DATABASE_PORT=5432
 ```
 
 and then activate your python virtual enviroment : 

@@ -54,6 +54,7 @@ ALLOWED_HOSTS = []
 # Application definition
 AUTH_USER_MODEL = 'accounts.User'
 INSTALLED_APPS = [
+    'daphne', 
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -62,10 +63,13 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     'clinique',
     'medical',
+    'appointment',
     'billing',
-    'rest_framework',           # Ajoutez des virgules ici
-    'rest_framework_simplejwt', # et ici
-    'corsheaders',             # et ici
+    'rest_framework',          
+    'rest_framework_simplejwt',
+    #WebSocket  
+    'channels',
+    'corsheaders',             
     'accounts.apps.AccountsConfig',
     'patient',
 ]
@@ -74,7 +78,7 @@ MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
-    "django.middleware.common.CommonMiddleware",  # Gardez une seule instance
+    "django.middleware.common.CommonMiddleware",  
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -88,10 +92,10 @@ CORS_ALLOWED_ORIGINS = [
 ]
 
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),  # Token d'accès court
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=1),     # Token de refresh plus long
-    'ROTATE_REFRESH_TOKENS': False,
-    'BLACKLIST_AFTER_ROTATION': False,
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),  
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=1),    
+    'ROTATE_REFRESH_TOKENS': True,
+    'BLACKLIST_AFTER_ROTATION': True,
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
 
@@ -109,8 +113,8 @@ TEMPLATES = [
         },
     },
 ]
-
-WSGI_APPLICATION = "medflow_backend.wsgi.application"
+#Asynchronous Server Gateway Interface=>HTTP + WebSocket + Tâches longues
+ASGI_APPLICATION = "medflow_backend.asgi.application"
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
