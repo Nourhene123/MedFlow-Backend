@@ -26,9 +26,9 @@ test:
     - postgres:17
   variables:
     DATABASE_NAME: medflow_db
-    DATABASE_USER: medflow_user
-    DATABASE_PASSWORD: pass123
-    DATABASE_HOST: postgres
+    POSTGRES_USER: medflow_user
+    POSTGRES_PASSWORD: pass123
+    DB_HOST: postgres
   before_script:
     - python --version
     - pip install --upgrade pip
