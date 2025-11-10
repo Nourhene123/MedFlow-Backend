@@ -2,6 +2,7 @@ from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from .models import User, Manager, Medecin, Receptionniste, Patient, PermissionEnum
 from clinique.models import Clinique
+from appointment.models import DoctorAvailability
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     """Add basic user info inside the JWT response payload."""
@@ -93,30 +94,48 @@ class UserSerializer(serializers.ModelSerializer):
 # serializers.py
 class MedecinCreateSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, required=True)
+    availabilities = serializers.ListField(
+        child=serializers.DictField(),
+        write_only=True,
+        required=False  # Optionnel, mais on gère côté frontend
+    )
 
     class Meta:
         model = Medecin
         fields = [
             'email', 'password', 'firstname', 'lastname', 'phone',
             'speciality', 'consultation_fee', 'experience_years',
-            'availability', 'clinique'
+            'clinique', 'availabilities'  # AJOUTÉ
         ]
+        # SUPPRIME 'availability' de la liste
 
     def create(self, validated_data):
+        availabilities = validated_data.pop('availabilities', [])
         password = validated_data.pop('password')
-        clinique = validated_data.pop('clinique')  
+        clinique = validated_data.pop('clinique')
 
         doctor = Medecin(**validated_data)
         doctor.user_type = 'DOCTOR'
         doctor.clinique = clinique
         doctor.set_password(password)
         doctor.save()
+
+        # Crée les créneaux
+        for slot in availabilities:
+            DoctorAvailability.objects.create(
+                medecin=doctor,
+                day_of_week=slot['day_of_week'],
+                start_time=slot['start_time'],
+                end_time=slot['end_time'],
+                duration_per_slot=slot['duration_per_slot'],
+                is_active=True
+            )
         return doctor
 
     def update(self, instance, validated_data):
-        # Ne pas toucher à l'email
         validated_data.pop('email', None)
         validated_data.pop('password', None)
+        validated_data.pop('availabilities', None)  
         return super().update(instance, validated_data)
 class MedecinSerializer(serializers.ModelSerializer):
     clinique_name = serializers.CharField(source='clinique.name', read_only=True)
@@ -127,7 +146,7 @@ class MedecinSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'email', 'firstname', 'lastname', 'phone',
             'speciality', 'consultation_fee', 'experience_years',
-            'availability', 'clinique', 'clinique_name', 'fullname'
+            'clinique', 'clinique_name', 'fullname'
         ]
         read_only_fields = ['id', 'clinique_name', 'fullname']
 class PatientCreateSerializer(serializers.Serializer):

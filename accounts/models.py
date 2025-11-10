@@ -112,7 +112,6 @@ class Medecin(User):
     speciality = models.CharField(max_length=100)
     consultation_fee = models.FloatField(default=0.0)
     experience_years = models.PositiveIntegerField(default=0)
-    availability = models.CharField(max_length=100)
 
     class Meta:
         verbose_name = "Médecin"

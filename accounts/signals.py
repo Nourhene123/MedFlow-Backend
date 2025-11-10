@@ -4,6 +4,10 @@ from django.dispatch import receiver
 from django.contrib.auth import get_user_model
 from django.db.utils import OperationalError, ProgrammingError
 import os
+from django.db.models.signals import post_save
+from .models import Medecin
+from appointment.models import DoctorAvailability
+from datetime import time
 
 User = get_user_model()
 
@@ -30,3 +34,12 @@ def create_default_admin(sender, **kwargs):
             print(f"Default admin created: {admin_email}")
     except (OperationalError, ProgrammingError):
         pass
+@receiver(post_save, sender=Medecin)
+def create_default_availability(sender, instance, created, **kwargs):
+    if created:
+        for day in range(5):  # Lundi à Vendredi
+            DoctorAvailability.objects.get_or_create(
+                medecin=instance,
+                day_of_week=day,
+                defaults={'start_time': time(9,0), 'end_time': time(17,0), 'duration_per_slot': 30}
+            )
