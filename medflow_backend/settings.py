@@ -147,17 +147,16 @@ def get_db_value(env_key, alt_key=None, default=''):
     return str(value)
 
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': get_db_value('DATABASE_NAME', 'POSTGRES_DB', 'medflow_db'),
-        'USER': get_db_value('DATABASE_USER', 'POSTGRES_USER', 'medflow_user'),
-        'PASSWORD': get_db_value('DATABASE_PASSWORD', 'POSTGRES_PASSWORD', 'pass123'),
-        'HOST': get_db_value('DATABASE_HOST', 'DB_HOST', 'localhost'),
-        'PORT': get_db_value('DATABASE_PORT', 'DB_PORT', '5432'),
-        'OPTIONS': {
-            'client_encoding': 'UTF8',
-        },
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.getenv("DATABASE_NAME", "medflow_db"),
+        "USER": os.getenv("POSTGRES_USER", "postgres"),
+        "PASSWORD": os.getenv("POSTGRES_PASSWORD", "NourFerchichi123*"),
+        "HOST": os.getenv("DB_HOST", "localhost"),
+        "PORT": os.getenv("DB_PORT", "5432"),
     }
+  
+
 }
 
 ALLOWED_HOSTS = ["*", "localhost", "127.0.0.1"]
