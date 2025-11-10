@@ -34,6 +34,7 @@ ALLOWED_HOSTS = []
 # Application definition
 AUTH_USER_MODEL = 'accounts.User'
 INSTALLED_APPS = [
+    'daphne', 
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -42,10 +43,13 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     'clinique',
     'medical',
+    'appointment',
     'billing',
-    'rest_framework',           # Ajoutez des virgules ici
-    'rest_framework_simplejwt', # et ici
-    'corsheaders',             # et ici
+    'rest_framework',          
+    'rest_framework_simplejwt',
+    #WebSocket  
+    'channels',
+    'corsheaders',             
     'accounts.apps.AccountsConfig',
     'rest_framework_simplejwt.token_blacklist',
 ]
@@ -54,7 +58,7 @@ MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
-    "django.middleware.common.CommonMiddleware",  # Gardez une seule instance
+    "django.middleware.common.CommonMiddleware",  
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -89,8 +93,8 @@ TEMPLATES = [
         },
     },
 ]
-
-WSGI_APPLICATION = "medflow_backend.wsgi.application"
+#Asynchronous Server Gateway Interface=>HTTP + WebSocket + Tâches longues
+ASGI_APPLICATION = "medflow_backend.asgi.application"
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
@@ -99,9 +103,9 @@ DATABASES = {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": os.getenv("DATABASE_NAME", "medflow_db"),
         "USER": os.getenv("DATABASE_USER", "postgres"),
-        "PASSWORD": os.getenv("DATABASE_PASSWORD", "badii"),
+        "PASSWORD": os.getenv("DATABASE_PASSWORD", "NourFerchichi123*"),
         "HOST": os.getenv("DATABASE_HOST", "localhost"),
-        "PORT": os.getenv("DATABASE_PORT", "5433"),
+        "PORT": os.getenv("DATABASE_PORT", "5432"),
     }
 }
 

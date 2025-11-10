@@ -4,6 +4,7 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework import viewsets, status, generics
 from rest_framework.response import Response
 from rest_framework.decorators import action
+from appointment.models import DoctorAvailability
 from .serializers import MedecinSerializer,PatientSerializer,ReceptionnisteSerializer,ReceptionnisteCreateSerializer
 from rest_framework import serializers
 from .serializers import (
@@ -117,8 +118,9 @@ def current_user_view(request):
         "clinique": clinique_data  
     })
 @api_view(['POST'])
-@permission_classes([IsAuthenticated, HasEnumPermission])
+@permission_classes([IsAuthenticated])
 def create_medecin_view(request):
+    # === PERMISSIONS ===
     if not request.user.has_permission_code('ADD_USER'):
         return Response(
             {"error": "Permission refusée. ADD_USER requis."},
@@ -128,7 +130,7 @@ def create_medecin_view(request):
     if request.user.user_type != 'MANAGER':
         return Response({"error": "Seul un manager peut créer un médecin."}, status=403)
 
-    # Vérifie la clinique
+    # === CLINIQUE DU MANAGER ===
     try:
         if hasattr(request.user, 'clinique') and request.user.clinique:
             manager_clinique = request.user.clinique
@@ -136,7 +138,7 @@ def create_medecin_view(request):
             manager_clinique = request.user.cliniques_administrees.first()
         else:
             return Response(
-                {"error": "Aucune clinique associée au manager. Contactez l'admin."},
+                {"error": "Aucune clinique associée au manager."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -148,28 +150,62 @@ def create_medecin_view(request):
     except Exception as e:
         return Response({"error": f"Erreur interne: {str(e)}"}, status=500)
 
-  
+    # === DONNÉES + CLINIQUE ===
     data = request.data.copy()
     data['clinique'] = manager_clinique.id
 
+    # === SÉRIALISEUR (FAIT LE SAVE) ===
     serializer = MedecinCreateSerializer(data=data)
-    if serializer.is_valid():
-        doctor = serializer.save()
+    if not serializer.is_valid():
+        print("ERREURS SERIALIZER:", serializer.errors)
         return Response({
-            "message": "Médecin créé avec succès",
-            "doctor": {
-                "id": doctor.id,
-                "email": doctor.email,
-                "fullname": f"{doctor.firstname} {doctor.lastname}",
-                "clinique": manager_clinique.name
-            }
-        }, status=status.HTTP_201_CREATED)
+            "error": "Données invalides",
+            "details": serializer.errors
+        }, status=status.HTTP_400_BAD_REQUEST)
 
-    print("ERREURS:", serializer.errors)
+    # CE LIGNE FAIT LE CREATE → PAS BESOIN DE Medecin.objects.create()
+    doctor = serializer.save()  # ← C'EST ICI QUE LE MÉDECIN EST CRÉÉ
+
+    # === AJOUT DES DISPONIBILITÉS ===
+    availabilities = data.get('availabilities', [])
+    created_slots = []
+
+    if availabilities:
+        for slot in availabilities:
+            try:
+                DoctorAvailability.objects.create(
+                    medecin=doctor,  # ← Utilise `doctor` du serializer
+                    day_of_week=slot['day_of_week'],
+                    start_time=slot['start_time'],
+                    end_time=slot['end_time'],
+                    duration_per_slot=slot['duration_per_slot'],
+                    is_active=True
+                )
+                created_slots.append({
+                    "day": slot['day_of_week'],
+                    "from": slot['start_time'],
+                    "to": slot['end_time'],
+                    "duration": slot['duration_per_slot']
+                })
+            except Exception as e:
+                print(f"Erreur création créneau: {e}")
+                # Optionnel : rollback si critique
+                # doctor.delete()
+                # return Response({"error": "Créneau invalide"}, status=400)
+
+    # === RÉPONSE ===
     return Response({
-        "error": "Données invalides",
-        "details": serializer.errors
-    }, status=status.HTTP_400_BAD_REQUEST)
+        "message": "Médecin créé avec succès",
+        "doctor": {
+            "id": doctor.id,
+            "email": doctor.email,
+            "fullname": f"{doctor.firstname} {doctor.lastname}",
+            "clinique": manager_clinique.name,
+            "availabilities_count": len(created_slots)
+        },
+        "availabilities": created_slots
+    }, status=status.HTTP_201_CREATED)
+
 @api_view(['PATCH'])
 @permission_classes([IsAuthenticated, HasEnumPermission])
 def update_medecin_view(request, pk):
@@ -317,7 +353,64 @@ def delete_receptionniste_view(request, pk):
 
     recep.delete()
     return Response(status=204)
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def list_patients_by_receptionniste_clinique(request):
+    user = request.user
 
+    # 1. Vérifie le type
+    if user.user_type != 'RECEPTIONIST':
+        return Response(
+            {"error": f"Accès refusé. user_type = {user.user_type}"},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    # 2. Récupère le profil Receptionniste
+    try:
+        recep = Receptionniste.objects.get(user_ptr=user)
+    except Receptionniste.DoesNotExist:
+        return Response(
+            {"error": "Profil réceptionniste introuvable."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    # 3. Vérifie la clinique
+    if not recep.clinique:
+        return Response(
+            {"error": "Aucune clinique assignée."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    # 4. Liste les patients
+    patients = Patient.objects.filter(clinique=recep.clinique).order_by('-created_at')
+    serializer = PatientSerializer(patients, many=True)
+
+    return Response({
+        "clinique": {
+            "id": recep.clinique.id,
+            "nom": recep.clinique.name,
+            "tenant_id": recep.clinique.tenant_id
+        },
+        "patients": serializer.data
+    })
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def list_medecins_by_receptionniste_clinique(request):
+    user = request.user
+    if user.user_type != 'RECEPTIONIST':
+        return Response({"error": "Accès refusé"}, status=403)
+
+    try:
+        recep = Receptionniste.objects.get(user_ptr=user)
+    except Receptionniste.DoesNotExist:
+        return Response({"error": "Profil introuvable"}, status=400)
+
+    if not recep.clinique:
+        return Response({"error": "Aucune clinique"}, status=400)
+
+    doctors = Medecin.objects.filter(clinique=recep.clinique).order_by('firstname')
+    serializer = MedecinSerializer(doctors, many=True)
+    return Response(serializer.data)
 
 class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
