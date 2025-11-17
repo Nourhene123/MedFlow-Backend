@@ -98,6 +98,16 @@ class User(AbstractBaseUser, PermissionsMixin):
             current.remove(perm_code)
             self.permissions = current
             self.save(update_fields=['permissions'])
+    def get_full_name(self):
+        """
+        Retourne le prénom + nom de l'utilisateur.
+        """
+        full_name = f"{self.firstname} {self.lastname}"
+        return full_name.strip()
+
+    def get_short_name(self):
+        """Retourne le prénom."""
+        return self.firstname
     
 class Admin(User):
     class Meta:

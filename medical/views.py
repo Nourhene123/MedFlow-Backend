@@ -5,7 +5,11 @@ from django.shortcuts import get_object_or_404
 from .models import MedicalRecord
 from .serializers import MedicalRecordSerializer
 from accounts.permissions import HasEnumPermission
-from accounts.models import PermissionEnum, Patient
+from accounts.models import PermissionEnum, Patient,Medecin
+from rest_framework.decorators import api_view, permission_classes
+from appointment.models import Appointment
+from django.utils import timezone
+from datetime import date
 
 # === LISTE ===
 class MedicalRecordListView(generics.ListAPIView):

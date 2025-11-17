@@ -1,3 +1,4 @@
+# medical/urls.py
 from django.urls import path
 from .views import (
     MedicalRecordListView,
@@ -5,7 +6,7 @@ from .views import (
     MedicalRecordRetrieveView,
     MedicalRecordUpdateView,
     MedicalRecordDeleteView,
-    PatientMedicalRecordListView, 
+    PatientMedicalRecordListView,
 )
 
 urlpatterns = [
