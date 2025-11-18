@@ -52,6 +52,8 @@ INSTALLED_APPS = [
     'corsheaders',             
     'accounts.apps.AccountsConfig',
     'rest_framework_simplejwt.token_blacklist',
+    'patient',
+    
 ]
 
 MIDDLEWARE = [
