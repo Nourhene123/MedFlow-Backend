@@ -11,6 +11,9 @@ from accounts.models import PermissionEnum
 from .models import Appointment, DoctorAvailability
 from .serializers import AppointmentSerializer
 from datetime import datetime, timedelta, time
+from .serializers import AppointmentSerializer
+import jwt
+from django.conf import settings
 
 
 # === LISTE DES RDV (RÉCEPTIONNISTE / MANAGER) ===
@@ -155,33 +158,7 @@ class PatientAppointmentListView(generics.ListAPIView):
         return Appointment.objects.filter(patient=patient).order_by('-date')
 
 
-# === RDV PAR MÉDECIN ===
-class DoctorAppointmentListView(generics.ListAPIView):
-    serializer_class = AppointmentSerializer
-    permission_classes = [IsAuthenticated, HasEnumPermission]
 
-    def get_required_permission_for_action(self):
-        return PermissionEnum.MANAGE_APPOINTMENTS.value
-
-    def get_queryset(self):
-        medecin_id = self.kwargs['medecin_id']
-        medecin = get_object_or_404(Medecin, id=medecin_id)
-        user = self.request.user
-
-        if user.user_type == 'MANAGER':
-            if medecin.clinique not in user.cliniques_administrees.all():
-                return Appointment.objects.none()
-        elif user.user_type == 'RECEPTIONIST':
-            try:
-                recep = Receptionniste.objects.get(user_ptr=user)
-                if medecin.clinique != recep.clinique:
-                    return Appointment.objects.none()
-            except Receptionniste.DoesNotExist:
-                return Appointment.objects.none()
-        else:
-            return Appointment.objects.none()
-
-        return Appointment.objects.filter(medecin=medecin).order_by('-date')
 
 
 # === CRÉNEAUX DISPONIBLES (AVEC PAUSE DÉJEUNER) ===
@@ -242,3 +219,74 @@ def get_available_slots(request):
     # Trier par heure
     slots.sort(key=lambda x: x['time'])
     return Response({'slots': slots})
+@api_view(['GET'])
+def doctor_agenda_view(request):
+    token = request.GET.get('token')
+    if not token:
+        return Response({'error': 'Token manquant'}, status=400)
+
+    try:
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=['HS256'])
+        user_id = payload['user_id']
+        user_type = payload.get('user_type')
+
+        if user_type != 'DOCTOR':
+            return Response({'error': 'Accès refusé'}, status=403)
+
+        # Récupérer les RDV du médecin
+        appointments = Appointment.objects.filter(medecin_id=user_id).select_related('patient')
+        serializer = AppointmentSerializer(appointments, many=True)
+        return Response(serializer.data)
+
+    except jwt.ExpiredSignatureError:
+        return Response({'error': 'Token expiré'}, status=401)
+    except jwt.InvalidTokenError:
+        return Response({'error': 'Token invalide'}, status=401)
+    except Exception as e:
+        return Response({'error': str(e)}, status=500)
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def consultations_today(request):
+    try:
+        medecin = Medecin.objects.get(id=request.user.id)
+    except Medecin.DoesNotExist:
+        return Response({'error': 'Accès réservé aux médecins'}, status=403)
+
+    today = date.today()
+    appointments = Appointment.objects.filter(
+        medecin=medecin,
+        date__date=today
+    ).select_related('patient').order_by('date')
+
+    data = []
+    for a in appointments:
+        data.append({
+            "id": a.id,
+            "patient_name": f"{a.patient.firstname} {a.patient.lastname}",
+            "date": a.date.isoformat(),
+            "status": a.status,
+            "patient": {"id": a.patient.id}
+        })
+    return Response(data)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def doctor_dashboard(request):
+    try:
+        medecin = Medecin.objects.get(id=request.user.id)
+    except Medecin.DoesNotExist:
+        return Response({'error': 'Accès réservé aux médecins'}, status=403)
+
+    today = date.today()
+    appointments_today = Appointment.objects.filter(
+        medecin=medecin,
+        date__date=today
+    ).count()
+
+    return Response({
+        "today_consultations": appointments_today,
+        "total_patients": 42,
+        "pending_prescriptions": 3,
+        "active_treatments": 7
+    })
