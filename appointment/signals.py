@@ -8,6 +8,8 @@ import json
 
 @receiver([post_save, post_delete], sender=Appointment)
 def broadcast_appointment_update(sender, instance, **kwargs):
+    print(f" SIGNAL DÉCLENCHÉ ! RDV {instance.id} pour le médecin {instance.medecin.id}")  # ← AJOUTE ÇA
+
     channel_layer = get_channel_layer()
     if channel_layer:
         group_name = f"doctor_{instance.medecin.id}"
@@ -19,6 +21,9 @@ def broadcast_appointment_update(sender, instance, **kwargs):
             "duration_minutes": 30,
             "patient_id": str(instance.patient.id)
         }
+        
+        print(f" Envoi message au groupe → {group_name}")  
+        
         async_to_sync(channel_layer.group_send)(
             group_name,
             {
@@ -26,3 +31,6 @@ def broadcast_appointment_update(sender, instance, **kwargs):
                 'appointment': appointment_data
             }
         )
+        print(" Message envoyé avec succès !")  
+    else:
+        print(" ERREUR : channel_layer est None ! Redis pas connecté ?")
