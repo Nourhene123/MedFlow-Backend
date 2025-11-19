@@ -121,3 +121,63 @@ For open source projects, say how it is licensed.
 
 ## Project status
 If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+
+
+##  Billing System Implementation
+
+### Complete Invoice Management System 
+
+**Invoice Features:**
+-  **Full CRUD operations** for invoices (Create, Read, Update, Delete)
+-  **Automatic invoice number generation** (INV-2024-000001)
+-  **Automatic calculations** (VAT, total amount)
+-  **Invoice items management** with detailed line items
+-  **Multiple statuses**: Draft, Issued, Paid, Cancelled, Overdue
+
+**Financial Dashboard:**
+-  **Period-based statistics** (Today, Week, Month, Year)
+-  **Revenue and collection rates**
+-  **Top 10 patients** by spending amount
+-  **Monthly evolution** over 12 months
+-  **Overdue invoices** tracking
+
+**Patient Management:**
+-  **Complete history** of patient invoices
+-  **Individual statistics** (total spent, outstanding balance)
+-  **Pending invoices** tracking
+
+**Security & Permissions:**
+-  **Role-based permission system**
+- **JWT Authentication** for secure access
+-  **Specific permissions**:
+- `MANAGE_BILLING`: Create/modify/delete invoices
+- `VIEW_FINANCIAL_REPORTS`: View financial statistics
+
+##  Available API Endpoints
+
+### Invoices
+| Method | Endpoint | Description |
+|---------|----------|-------------|
+| `GET` | `/api/invoices/list/` | List all invoices (with filters) |
+| `POST` | `/api/invoices/create/` | Create new invoice with items |
+| `GET` | `/api/invoices/{id}/` | Get specific invoice details |
+| `PUT` | `/api/invoices/{id}/update/` | Update an invoice |
+| `DELETE` | `/api/invoices/{id}/delete/` | Delete an invoice |
+| `PATCH` | `/api/invoices/{id}/mark-paid/` | Mark invoice as paid |
+
+### Dashboard & Statistics
+| Method | Endpoint | Description |
+|---------|----------|-------------|
+| `GET` | `/api/invoices/dashboard/` | Complete financial dashboard |
+| `GET` | `/api/invoices/patient/{id}/` | Patient invoices and statistics |
+
+### Available Filters
+```http
+# Filter by status
+GET /api/invoices/list/?status=EMISE
+
+# Filter by patient
+GET /api/invoices/list/?patient_id=25
+
+# Filter by date
+GET /api/invoices/list/?date_from=2024-01-01&date_to=2024-01-31

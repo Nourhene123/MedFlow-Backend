@@ -6,6 +6,7 @@ from .views import (
     InvoiceUpdateView,
     InvoiceDeleteView,
     PatientInvoiceListView, 
+    FinancialDashboardView,
 )
 
 urlpatterns = [
@@ -16,4 +17,5 @@ urlpatterns = [
     path('<int:pk>/update/', InvoiceUpdateView.as_view(), name='update_invoice'),
     path('<int:pk>/delete/', InvoiceDeleteView.as_view(), name='delete_invoice'),
     path('patient/<int:patient_id>/', PatientInvoiceListView.as_view(), name='patient_invoices'),
+    path('dashboard/', FinancialDashboardView.as_view(), name='financial_dashboard'),
 ]

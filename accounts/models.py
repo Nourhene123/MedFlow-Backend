@@ -15,7 +15,7 @@ class PermissionEnum(Enum):
     VIEW_USER = "VIEW_USER"
     UPDATE_USER = "UPDATE_USER"
     DELETE_USER = "DELETE_USER"
-
+    MANAGE_BILLING = "MANAGE_BILLING"
     @classmethod
     def choices(cls):
         """Return choices usable in model fields: (value, name)"""
