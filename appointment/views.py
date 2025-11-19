@@ -10,7 +10,7 @@ from accounts.permissions import HasEnumPermission
 from accounts.models import PermissionEnum
 from .models import Appointment, DoctorAvailability
 from .serializers import AppointmentSerializer
-from datetime import datetime, timedelta, time
+from datetime import datetime, timedelta, time,date
 from .serializers import AppointmentSerializer
 from medical.models import MedicalRecord
 import jwt

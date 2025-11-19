@@ -89,3 +89,48 @@ class PatientMedicalRecordListView(generics.ListAPIView):
 
     def get_required_permission_for_action(self):
         return PermissionEnum.VIEW_MEDICAL_RECORDS.value
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def create_from_consultation(request):
+    appointment_id = request.data.get('appointment_id') or request.data.get('appointment')
+    ordonnance_text = request.data.get('ordonnance', '').strip()
+
+    if not appointment_id:
+        return Response({"error": "appointment_id est requis"}, status=status.HTTP_400_BAD_REQUEST)
+
+    # Vérifier que c'est bien le médecin du RDV
+    try:
+        appointment = Appointment.objects.select_related(
+            'medecin', 'medical_record', 'patient', 'clinique'
+        ).get(id=appointment_id, medecin__user_ptr=request.user)
+    except Appointment.DoesNotExist:
+        return Response({"error": "Consultation introuvable ou accès refusé"}, status=status.HTTP_404_NOT_FOUND)
+
+    # Créer ou récupérer le MedicalRecord
+    if not appointment.medical_record:
+        medical_record = MedicalRecord.objects.create(
+            patient=appointment.patient,
+            medecin=appointment.medecin,
+            clinique=appointment.clinique,
+            _current_appointment=appointment  # On passe l'appointment dans le contexte
+        )
+        appointment.medical_record = medical_record
+        appointment.save(update_fields=['medical_record'])
+    else:
+        medical_record = appointment.medical_record
+        # On passe l'appointment pour le save() personnalisé
+        medical_record._current_appointment = appointment
+
+    # Mettre à jour uniquement l'ordonnance
+    if ordonnance_text:
+        medical_record.ordonnance = ordonnance_text
+        medical_record.save()
+    else:
+        return Response({"error": "L'ordonnance ne peut pas être vide"}, status=status.HTTP_400_BAD_REQUEST)
+
+    return Response({
+        "success": true,
+        "message": "Ordonnance enregistrée avec succès",
+        "ordonnance": medical_record.ordonnance,
+        "appointment_id": appointment.id
+    }, status=status.HTTP_200_OK)

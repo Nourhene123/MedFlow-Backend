@@ -1,6 +1,8 @@
+# medical/models.py
 from django.db import models
 from django.utils import timezone
 from accounts.models import Patient, Medecin
+
 
 class MedicalRecord(models.Model):
     patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name='medical_records')
@@ -10,7 +12,7 @@ class MedicalRecord(models.Model):
     date = models.DateTimeField(default=timezone.now)
     diagnostic = models.TextField(blank=True)
     traitement = models.TextField(blank=True)
-    ordonnance = models.TextField(blank=True)
+    ordonnance = models.TextField(blank=True)   # Tu as déjà ça, parfait !
     notes = models.TextField(blank=True)
 
     poids = models.FloatField(null=True, blank=True)
@@ -28,13 +30,16 @@ class MedicalRecord(models.Model):
         return f"{self.patient} - {self.date.strftime('%d/%m/%Y')}"
 
     def save(self, *args, **kwargs):
+        # Auto-remplir la clinique si vide
         if not self.clinique_id and self.medecin and self.medecin.clinique:
             self.clinique = self.medecin.clinique
 
-        # NOUVEAU : quand on sauvegarde une consultation → RDV = TERMINÉ
-        if hasattr(self, 'appointment') and self.appointment:
-            if self.appointment.status != 'TERMINE':
-                self.appointment.status = 'TERMINE'
-                self.appointment.save(update_fields=['status'])
-
         super().save(*args, **kwargs)
+
+        # Marquer le RDV comme terminé (mais via l'Appointment, pas l'inverse)
+        # On le fait ici seulement si on a passé un appointment dans le contexte
+        if hasattr(self, '_current_appointment'):
+            appointment = getattr(self, '_current_appointment')
+            if appointment.status != 'TERMINE':
+                appointment.status = 'TERMINE'
+                appointment.save(update_fields=['status'])
