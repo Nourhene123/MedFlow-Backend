@@ -63,6 +63,9 @@ class Consultation(models.Model):
     duration_minutes = models.PositiveIntegerField(default=30)
     room_number = models.CharField(max_length=20, blank=True)
 
+    def __str__(self):
+        return f"Consultation with {self.patient.get_full_name()} on {self.date.strftime('%Y-%m-%d %H:%M')}"
+
 
 class Ordonnance(models.Model):
     consultation = models.OneToOneField(

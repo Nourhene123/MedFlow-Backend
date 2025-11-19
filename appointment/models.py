@@ -53,3 +53,4 @@ class Consultation(models.Model):
     motif = models.CharField(max_length=200)
     diagnostic = models.TextField()
     prescription = models.TextField(blank=True)
+    

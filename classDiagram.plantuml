@@ -11,12 +11,17 @@ enum PaymentStatus {
   REFUNDED
 }
 
-enum permissions {
-  gérer_utilisateurs
-  gérer_rendezvous
-  gérer_factures
-  gérer_patients
-  voir_statistiques
+enum InvoiceStatus {
+  BROUILLON
+  EMISE
+  PAYEE
+  ANNULEE
+}
+
+enum AppointmentStatus {
+  PROGRAMME
+  TERMINE
+  ANNULE
 }
 
 enum ConsultationStatus {
@@ -27,6 +32,26 @@ enum ConsultationStatus {
   NO_SHOW
 }
 
+enum PermissionEnum {
+  VIEW_PATIENTS
+  MANAGE_APPOINTMENTS
+  EDIT_CLINIC_INFO
+  VIEW_FINANCIAL_REPORTS
+  MANAGE_STAFF
+  ADD_USER
+  VIEW_USER
+  UPDATE_USER
+  DELETE_USER
+}
+
+enum UserType {
+  ADMIN
+  MANAGER
+  DOCTOR
+  RECEPTIONIST
+  PATIENT
+}
+
 ' ============================
 ' CLASSES
 ' ============================
@@ -34,65 +59,76 @@ enum ConsultationStatus {
 class User {
   +email: string
   +password: string
-  +firstName: string
-  +lastName: string
+  +firstname: string
+  +lastname: string
   +phone: string
   +gender: string
   +address: string
-  +dateOfBirth: Date
-  +permissions: Permission[]
-  +isActive: boolean
-  +createdAt: DateTime
-  +updatedAt: DateTime
-}
-
-class Manager extends User {
-  +department: string
-  +canApprove: boolean
+  +date_of_birth: Date
+  +permissions: PermissionEnum[]
+  +user_type: UserType
+  +is_active: boolean
+  +is_staff: boolean
+  +is_super_admin: boolean
+  +created_at: DateTime
+  +updated_at: DateTime
 }
 
 class Admin extends User {
-  +isSuperAdmin: boolean
-  +lastLogin: DateTime
+}
+
+class Manager extends User {
 }
 
 class Clinique {
+  +tenant_id: string
   +name: string
   +address: string
   +phone: string
   +email: string
-  +tenantId: string
-  +createdAt: DateTime
+  +created_at: DateTime
 }
 
 class Medecin extends User {
   +speciality: string
-  +consultationFee: float
-  +experienceYears: int
-  +availability: string
+  +consultation_fee: float
+  +experience_years: int
 }
 
 class Receptionniste extends User {
-  +workShift: string
-  +deskNumber: string
+  +work_shift: string
+  +desk_number: string
 }
 
 class Patient extends User {
-  +bloodType: string
-  +emergencyContact: string
-  +insuranceProvider: string
-  +insuranceNumber: string
-  +ficheMedical: Fichemedicale
+  +blood_type: string
+  +emergency_contact: string
+  +insurance_provider: string
+  +insurance_number: string
 }
 
-class Fichemedicale {
+class FicheMedicale {
   +taille: float
   +poids: float
   +allergies: string
-  +antecedentsMedicaux: string
-  +groupeSanguin: string
+  +antecedents_medicaux: string
+  +groupe_sanguin: string
   +notes: string
-  +updatedAt: DateTime
+  +updated_at: DateTime
+}
+
+class MedicalRecord {
+  +date: DateTime
+  +diagnostic: string
+  +traitement: string
+  +ordonnance: string
+  +notes: string
+  +poids: float
+  +taille: float
+  +tension: string
+  +temperature: float
+  +created_at: DateTime
+  +updated_at: DateTime
 }
 
 class Consultation {
@@ -101,32 +137,53 @@ class Consultation {
   +symptoms: string
   +diagnosis: string
   +status: ConsultationStatus
-  +durationMinutes: int
-  +roomNumber: string
+  +duration_minutes: int
+  +room_number: string
 }
 
 class Ordonnance {
   +content: string
-  +pdfUrl: string
-  +createdAt: DateTime
-  +validUntil: DateTime
+  +pdf_url: string
+  +created_at: DateTime
+  +valid_until: Date
+}
+
+class Invoice {
+  +numero: string
+  +date_emission: Date
+  +date_echeance: Date
+  +montant_ht: decimal
+  +tva: decimal
+  +montant_ttc: decimal
+  +description: string
+  +status: InvoiceStatus
+  +created_at: DateTime
+  +updated_at: DateTime
 }
 
 class Facture {
   +amount: float
   +status: PaymentStatus
-  +createdAt: DateTime
-  +paymentDate: DateTime
-  +paymentMethod: string
+  +created_at: DateTime
+  +payment_date: DateTime
+  +payment_method: string
   +description: string
 }
 
-class AssistantIA {
-  +modelName: string
-  +version: string
-  +accuracy: float
-  +lastUpdated: DateTime
-  +predict(symptoms: string[]): string[]
+class DoctorAvailability {
+  +day_of_week: int
+  +start_time: time
+  +end_time: time
+  +duration_per_slot: int
+  +is_active: boolean
+}
+
+class Appointment {
+  +date: DateTime
+  +status: AppointmentStatus
+  +motif: string
+  +notes: string
+  +created_at: DateTime
 }
 
 class Traitement {
@@ -140,11 +197,20 @@ class Traitement {
 
 class Medicament {
   +name: string
-  +cost: float
-  +form: string
   +dosage: string
+  +frequency: string
+  +duration: string
+  +form: string
   +manufacturer: string
-  +expirationDate: Date
+  +cost: float
+  +expiration_date: Date
+}
+
+class PatientRecord {
+  +blood_type: string
+  +allergies: string
+  +medications: string
+  +chronic_conditions: string
 }
 
 ' ============================
@@ -152,15 +218,40 @@ class Medicament {
 ' ============================
 
 Clinique "1" -- "*" User : "appartient à"
-Manager "1" -- "1" Clinique : "gère"
-Medecin "1" -- "*" Consultation : "effectue"
-Patient "1" -- "*" Consultation : "a"
-Consultation "1" -- "1" Ordonnance : "génère"
-Patient "1" -- "*" Facture : "reçoit"
-Receptionniste "1" -- "*" Facture : "génère"
-Consultation "1" -- "1" Facture : "lié à"
-Patient "1" -- "1" Fichemedicale : "possède"
-Consultation "1" -- "*" Traitement : "inclut"
-Ordonnance "1" -- "*" Medicament : "contient"
+Clinique "*" -- "*" Manager : "managed by"
+Medecin "*" -- "1" Clinique : "works at"
+Receptionniste "*" -- "1" Clinique : "works at"
+Patient "*" -- "1" Clinique : "registered at"
+
+Medecin "1" -- "*" DoctorAvailability : "has"
+Medecin "1" -- "*" Consultation : "conducts"
+Medecin "1" -- "*" MedicalRecord : "creates"
+Medecin "1" -- "*" Appointment : "has"
+
+Patient "1" -- "1" FicheMedicale : "owns"
+Patient "1" -- "1" PatientRecord : "has"
+Patient "1" -- "*" Consultation : "attends"
+Patient "1" -- "*" MedicalRecord : "has"
+Patient "1" -- "*" Appointment : "books"
+Patient "1" -- "*" Invoice : "receives"
+Patient "1" -- "*" Facture : "pays"
+
+Consultation "1" -- "1" Ordonnance : "generates"
+Consultation "1" -- "1" Facture : "billed as"
+Consultation "*" -- "*" Traitement : "includes"
+
+Ordonnance "1" -- "*" Medicament : "contains"
+
+Invoice "1" -- "1" Patient : "belongs to"
+Invoice "1" -- "1" Clinique : "issued by"
+Invoice "1" -- "1" User : "created by"
+
+Facture "1" -- "1" Consultation : "for"
+Facture "1" -- "1" Patient : "belongs to"
+Facture "1" -- "0..1" Receptionniste : "issued by"
+
+Appointment "1" -- "1" Patient : "for"
+Appointment "1" -- "1" Medecin : "with"
+Appointment "1" -- "1" Clinique : "at"
 
 @enduml

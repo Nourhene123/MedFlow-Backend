@@ -28,5 +28,6 @@ urlpatterns = [
     path('api/patient/', include('patient.urls')),
     
     
+    
 
 ]

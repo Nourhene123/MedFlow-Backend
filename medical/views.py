@@ -13,13 +13,15 @@ from .serializers import (
 from accounts.permissions import IsPatientUserType
 from accounts.models import Medecin, Patient
 from medical.models import MedicalRecord, Consultation, Ordonnance, Traitement, Medicament
-from medical.serializers import MedicalRecordSerializer, ConsultationListSerializer, ConsultationDetailSerializer, OrdonnanceSerializer, TraitementSerializer, MedicamentSerializer
+from medical.serializers import MedicalRecordSerializer, ConsultationListSerializer, ConsultationDetailSerializer, ConsultationCreateSerializer, OrdonnanceSerializer, TraitementSerializer, MedicamentSerializer
 from accounts.permissions import HasEnumPermission
 from accounts.models import PermissionEnum
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from billing.models import Facture
+from billing.serializers import FactureSerializer
 
 # === LISTE ===
 class MedicalRecordListView(generics.ListAPIView):
@@ -114,6 +116,22 @@ class ConsultationListView(generics.ListAPIView):
     def get_queryset(self):
         clinic_ids = self.request.user.clinics.values_list('id', flat=True)
         return Consultation.objects.filter(medecin__clinic__id__in=clinic_ids)
+    
+    def list(self, request, *args, **kwargs):
+        queryset = self.get_queryset()
+        if not queryset.exists():
+            return Response(
+                {"error": "No consultations found for this clinic."}, 
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+        return super().list(request, *args, **kwargs)
+
+class ConsultationCreateView(generics.CreateAPIView):
+    serializer_class = ConsultationCreateSerializer
+    permission_classes = [ManagerPermission]
+
+    def perform_create(self, serializer):
+        serializer.save()
 
 class ConsultationDetailView(generics.RetrieveAPIView):
     serializer_class = ConsultationDetailSerializer
@@ -220,3 +238,55 @@ class MedicamentDeleteView(generics.DestroyAPIView):
     def get_queryset(self):
         clinic_ids = self.request.user.clinics.values_list('id', flat=True)
         return Medicament.objects.filter(ordonnance__consultation__medecin__clinic__id__in=clinic_ids)
+
+
+# ─── CONSULTATION COMPLETION AND FACTURE GENERATION ─────────────────────────────────────
+class ConsultationCompleteView(generics.UpdateAPIView):
+    permission_classes = [ManagerPermission]
+    
+    def patch(self, request, pk):
+        consultation = get_object_or_404(
+            Consultation.objects.filter(
+                medecin__clinic__in=request.user.clinics.all()
+            ), pk=pk
+        )
+        
+        if consultation.status != 'IN_PROGRESS':
+            return Response(
+                {"error": "Only consultations in progress can be completed."}, 
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # Update consultation status to COMPLETED
+        consultation.status = 'COMPLETED'
+        consultation.save()
+        
+        # Calculate amount based on treatments
+        amount = 0.0
+        for traitement in consultation.traitements.all():
+            amount += float(traitement.cost)
+        
+        # Add base consultation fee if no treatments
+        if amount == 0.0:
+            amount = 50.0  # Default consultation fee
+        
+        # Create Facture
+        facture = Facture.objects.create(
+            consultation=consultation,
+            patient=consultation.patient,
+            receptionniste=request.user if request.user.user_type == 'RECEPTIONIST' else None,
+            amount=amount,
+            description=f"Facture for consultation on {consultation.date.strftime('%Y-%m-%d %H:%M')}"
+        )
+        
+        # Serialize and return the created facture
+        serializer = FactureSerializer(facture)
+        
+        return Response({
+            "detail": "Consultation completed and facture generated successfully.",
+            "consultation": {
+                "id": consultation.id,
+                "status": consultation.status
+            },
+            "facture": serializer.data
+        }, status=status.HTTP_200_OK)

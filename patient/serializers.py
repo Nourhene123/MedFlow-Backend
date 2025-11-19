@@ -6,6 +6,7 @@ from billing.models import Facture
 class PatientDoctorSerializer(serializers.ModelSerializer):
     fullname = serializers.SerializerMethodField()
     clinique_name = serializers.CharField(source="clinique.name", read_only=True)
+    availability = serializers.SerializerMethodField()
 
     class Meta:
         model = Medecin
@@ -26,6 +27,25 @@ class PatientDoctorSerializer(serializers.ModelSerializer):
         last = (obj.lastname or "").strip()
         fullname = f"{first} {last}".strip()
         return fullname or obj.email
+
+    def get_availability(self, obj):
+        slots = (
+            obj.availabilities
+            .filter(is_active=True)
+            .order_by('day_of_week', 'start_time')
+        )
+
+        formatted = []
+        for slot in slots:
+            formatted.append({
+                "day_of_week": slot.day_of_week,
+                "day_label": slot.get_day_of_week_display(),
+                "start_time": slot.start_time.strftime('%H:%M'),
+                "end_time": slot.end_time.strftime('%H:%M'),
+                "duration_per_slot": slot.duration_per_slot,
+            })
+
+        return formatted
 
 
 class PatientAppointmentSerializer(serializers.ModelSerializer):

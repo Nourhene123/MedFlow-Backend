@@ -67,6 +67,22 @@ class ConsultationDetailSerializer(serializers.ModelSerializer):
         return None
 
 
+class ConsultationCreateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Consultation
+        fields = [
+            'patient', 'medecin', 'traitements', 'date', 'notes', 
+            'symptoms', 'diagnosis', 'duration_minutes', 'room_number'
+        ]
+    
+    def create(self, validated_data):
+        traitements = validated_data.pop('traitements', [])
+        consultation = Consultation.objects.create(**validated_data)
+        if traitements:
+            consultation.traitements.set(traitements)
+        return consultation
+
+
 # ─── ORDONNANCE ───────────────────────────────────────
 class MedicamentSerializer(serializers.ModelSerializer):
     class Meta:

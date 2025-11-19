@@ -9,9 +9,11 @@ from .views import (
     PatientMedicalRecordListView,
     # Consultations
     ConsultationListView,
+    ConsultationCreateView,
     ConsultationDetailView,
     ConsultationUpdateView,
     ConsultationCancelView,
+    ConsultationCompleteView,
 
     # Ordonnances
     OrdonnanceDetailView,
@@ -38,9 +40,11 @@ urlpatterns = [
     path('patient/<int:patient_id>/', PatientMedicalRecordListView.as_view(), name='patient_medical_records'),
     # ─── CONSULTATIONS ─────────────────────────────────────
     path('consultations/list/', ConsultationListView.as_view(), name='list_consultations'),
+    path('consultations/create/', ConsultationCreateView.as_view(), name='create_consultation'),
     path('consultations/<int:pk>/', ConsultationDetailView.as_view(), name='detail_consultation'),
     path('consultations/<int:pk>/update/', ConsultationUpdateView.as_view(), name='update_consultation'),
     path('consultations/<int:pk>/cancel/', ConsultationCancelView.as_view(), name='cancel_consultation'),
+    path('consultations/<int:pk>/complete/', ConsultationCompleteView.as_view(), name='complete_consultation'),
 
     # ─── ORDONNANCES ───────────────────────────────────────
     path('ordonnances/<int:pk>/', OrdonnanceDetailView.as_view(), name='detail_ordonnance'),
