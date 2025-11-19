@@ -30,4 +30,11 @@ class MedicalRecord(models.Model):
     def save(self, *args, **kwargs):
         if not self.clinique_id and self.medecin and self.medecin.clinique:
             self.clinique = self.medecin.clinique
+
+        # NOUVEAU : quand on sauvegarde une consultation → RDV = TERMINÉ
+        if hasattr(self, 'appointment') and self.appointment:
+            if self.appointment.status != 'TERMINE':
+                self.appointment.status = 'TERMINE'
+                self.appointment.save(update_fields=['status'])
+
         super().save(*args, **kwargs)

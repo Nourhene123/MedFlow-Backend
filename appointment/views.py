@@ -12,6 +12,7 @@ from .models import Appointment, DoctorAvailability
 from .serializers import AppointmentSerializer
 from datetime import datetime, timedelta, time
 from .serializers import AppointmentSerializer
+from medical.models import MedicalRecord
 import jwt
 from django.conf import settings
 
@@ -270,23 +271,131 @@ def consultations_today(request):
     return Response(data)
 
 
+
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
-def doctor_dashboard(request):
-    try:
-        medecin = Medecin.objects.get(id=request.user.id)
-    except Medecin.DoesNotExist:
-        return Response({'error': 'Accès réservé aux médecins'}, status=403)
+def open_consultation(request, appointment_id):
+    user = request.user
 
-    today = date.today()
-    appointments_today = Appointment.objects.filter(
-        medecin=medecin,
-        date__date=today
-    ).count()
+    if user.user_type != 'DOCTOR':
+        return Response({"error": "Accès réservé aux médecins"}, status=403)
+
+    try:
+        medecin = Medecin.objects.get(id=user.id)
+    except Medecin.DoesNotExist:
+        return Response({"error": "Profil médecin introuvable"}, status=403)
+
+    # On charge juste 'patient' et 'medical_record'
+    appointment = get_object_or_404(
+        Appointment.objects.select_related('patient', 'medical_record'),
+        id=appointment_id,
+        medecin=medecin
+    )
+
+    patient = appointment.patient  # C'est déjà un objet Patient → tous les champs sont là !
 
     return Response({
-        "today_consultations": appointments_today,
-        "total_patients": 42,
-        "pending_prescriptions": 3,
-        "active_treatments": 7
+        "appointment": {
+            "id": appointment.id,
+            "date": appointment.date.isoformat(),
+            "motif": appointment.motif or "",
+            "status": appointment.status
+        },
+        "patient": {
+            "firstname": patient.firstname or "",
+            "lastname": patient.lastname or "",
+        },
+        "patient_profile": {  # On renvoie les infos directement depuis Patient
+            "allergies": getattr(patient, 'allergies', '') or "Aucune connue",
+            "chronic_conditions": getattr(patient, 'chronic_conditions', '') or "Aucun",
+            "medications": getattr(patient, 'medications', '') or "Aucun",
+            "blood_type": patient.blood_type or "",
+            "emergency_contact": patient.emergency_contact or "",
+            "insurance_provider": patient.insurance_provider or "",
+            "insurance_number": patient.insurance_number or "",
+        },
+        "medical_record": appointment.medical_record and {
+            "diagnostic": appointment.medical_record.diagnostic or "",
+            "traitement": appointment.medical_record.traitement or "",
+            "ordonnance": appointment.medical_record.ordonnance or "",
+            "notes": appointment.medical_record.notes or "",
+            "poids": appointment.medical_record.poids or "",
+            "taille": appointment.medical_record.taille or "",
+            "tension": appointment.medical_record.tension or "",
+            "temperature": appointment.medical_record.temperature or "",
+        } or None
     })
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def save_medical_record(request):
+    appointment_id = request.data.get('appointment')
+    if not appointment_id:
+        return Response({'error': 'appointment requis'}, status=400)
+
+    try:
+        appointment = Appointment.objects.select_related(
+            'patient', 'medecin', 'clinique', 'medical_record'
+        ).get(id=appointment_id, medecin__id=request.user.id)  # On cherche par medecin.id
+    except Appointment.DoesNotExist:
+        return Response({'error': 'RDV introuvable ou accès refusé'}, status=404)
+
+    # Récupérer l'instance Medecin (pas User)
+    try:
+        medecin_instance = Medecin.objects.get(id=request.user.id)
+    except Medecin.DoesNotExist:
+        return Response({'error': 'Profil médecin introuvable'}, status=403)
+
+    # Créer ou récupérer le MedicalRecord
+    if appointment.medical_record:
+        medical_record = appointment.medical_record
+    else:
+        medical_record = MedicalRecord.objects.create(
+            patient=appointment.patient,
+            medecin=medecin_instance,  # Medecin instance, PAS User !
+            clinique=appointment.clinique,
+        )
+        appointment.medical_record = medical_record
+        appointment.save(update_fields=['medical_record'])
+
+    # Mise à jour des champs
+    updated = False
+    for field in ['diagnostic', 'traitement', 'ordonnance', 'notes', 'poids', 'taille', 'tension', 'temperature']:
+        if field in request.data:
+            value = request.data[field] if request.data[field] not in [None, ''] else ''
+            if getattr(medical_record, field) != value:
+                setattr(medical_record, field, value)
+                updated = True
+
+    if updated:
+        medical_record.save()
+
+    return Response({
+        "success": True,
+        "message": "Consultation terminée avec succès !"
+    })
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def finish_appointment(request, pk):
+    try:
+        appointment = Appointment.objects.get(id=pk, doctor=request.user)
+        if appointment.status != "PROGRAMME":
+            return Response({"detail": "Cette consultation n'est pas en cours."}, status=status.HTTP_400_BAD_REQUEST)
+        
+        appointment.status = "TERMINE"
+        appointment.save()
+        
+        return Response({"detail": "Consultation terminée avec succès"}, status=status.HTTP_200_OK)
+    except Appointment.DoesNotExist:
+        return Response({"detail": "Consultation introuvable"}, status=status.HTTP_404_NOT_FOUND)
+# Version plus propre avec serializer
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def patient_history(request, patient_id):
+    appointments = Appointment.objects.filter(
+        patient_id=patient_id,
+        doctor=request.user,
+        status="TERMINE"
+    ).select_related('medical_record').order_by('-date')
+
+    serializer = AppointmentHistorySerializer(appointments, many=True)
+    return Response(serializer.data)

@@ -28,6 +28,13 @@ class Appointment(models.Model):
     motif = models.TextField(blank=True)
     notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    medical_record = models.OneToOneField(
+        'medical.MedicalRecord',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='appointment'
+    )
 
     class Meta:
         unique_together = ['medecin', 'date']
@@ -38,18 +45,3 @@ class Appointment(models.Model):
             self.clinique = self.medecin.clinique
         super().save(*args, **kwargs)
 
-# records/models.py
-class PatientRecord(models.Model):
-    patient = models.OneToOneField(Patient, on_delete=models.CASCADE, related_name='record')
-    blood_type = models.CharField(max_length=5, blank=True)
-    allergies = models.TextField(blank=True)
-    medications = models.TextField(blank=True)
-    chronic_conditions = models.TextField(blank=True)
-
-class Consultation(models.Model):
-    record = models.ForeignKey(PatientRecord, on_delete=models.CASCADE, related_name='consultations')
-    medecin = models.ForeignKey(Medecin, on_delete=models.CASCADE)
-    date = models.DateTimeField(default=timezone.now)
-    motif = models.CharField(max_length=200)
-    diagnostic = models.TextField()
-    prescription = models.TextField(blank=True)
