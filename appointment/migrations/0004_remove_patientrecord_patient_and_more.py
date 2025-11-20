@@ -12,19 +12,9 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.RemoveField(
-            model_name='patientrecord',
-            name='patient',
-        ),
         migrations.AddField(
             model_name='appointment',
             name='medical_record',
             field=models.OneToOneField(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='appointment', to='medical.medicalrecord'),
-        ),
-        migrations.DeleteModel(
-            name='Consultation',
-        ),
-        migrations.DeleteModel(
-            name='PatientRecord',
         ),
     ]

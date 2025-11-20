@@ -140,6 +140,7 @@ class Patient(User):
     emergency_contact = models.CharField(max_length=100, blank=True)
     insurance_provider = models.CharField(max_length=100, blank=True)
     insurance_number = models.CharField(max_length=100, blank=True)
+    medecins = models.ManyToManyField('accounts.Medecin', related_name='patients', blank=True)
 
     class Meta:
         verbose_name = "Patient"
