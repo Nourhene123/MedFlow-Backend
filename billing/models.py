@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.db import models
 from django.utils import timezone
 from accounts.models import Patient, User
@@ -10,13 +12,20 @@ class Invoice(models.Model):
         ('ANNULEE', 'Annulée'),
     ]
 
+    appointment = models.OneToOneField(
+        "appointment.Appointment",
+        on_delete=models.CASCADE,
+        related_name="invoice",
+        null=True,
+        blank=True,
+    )
     numero = models.CharField(max_length=20, unique=True, editable=False)
     patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name='invoices')
     clinique = models.ForeignKey("clinique.Clinique", on_delete=models.CASCADE, related_name='invoices')
     issued_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='issued_invoices')
 
-    date_emission = models.DateField(default=timezone.now)
-    date_echeance = models.DateField(null=True, blank=True)
+    date_emission = models.DateTimeField(default=timezone.now)
+    date_echeance = models.DateTimeField(null=True, blank=True)
 
     montant_ht = models.DecimalField(max_digits=10, decimal_places=2, default=0.0)
     tva = models.DecimalField(max_digits=5, decimal_places=2, default=20.0)
@@ -40,7 +49,9 @@ class Invoice(models.Model):
             seq = (last.id + 1) if last else 1
             self.numero = f"INV-{timezone.now().year}{seq:05d}"
 
-        self.montant_ttc = self.montant_ht * (1 + self.tva / 100)
+        montant_ht = Decimal(self.montant_ht or 0)
+        tva_value = Decimal(self.tva or 0)
+        self.montant_ttc = montant_ht * (Decimal('1') + (tva_value / Decimal('100')))
 
         if not self.clinique_id and self.patient.clinique:
             self.clinique = self.patient.clinique

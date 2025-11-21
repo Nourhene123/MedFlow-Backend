@@ -25,6 +25,16 @@ class AppointmentSerializer(serializers.ModelSerializer):
     # === CHAMPS CALCULÉS ===
     clinique_name = serializers.CharField(source='clinique.name', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
+    invoice_status = serializers.SerializerMethodField()
+    is_paid = serializers.SerializerMethodField()
+
+    def get_invoice_status(self, obj):
+        invoice = getattr(obj, 'invoice', None)
+        return getattr(invoice, 'status', None)
+
+    def get_is_paid(self, obj):
+        invoice = getattr(obj, 'invoice', None)
+        return bool(invoice and getattr(invoice, 'status', '').upper() == 'PAYEE')
 
     class Meta:
         model = Appointment
@@ -35,6 +45,7 @@ class AppointmentSerializer(serializers.ModelSerializer):
             'date', 'status', 'status_display',
             'motif', 'notes',
             'clinique', 'clinique_name',
-            'created_at'
+            'created_at',
+            'invoice_status', 'is_paid'
         ]
-        read_only_fields = ['clinique', 'created_at', 'clinique_name', 'status_display']
+        read_only_fields = ['clinique', 'created_at', 'clinique_name', 'status_display', 'invoice_status', 'is_paid']

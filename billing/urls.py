@@ -5,7 +5,8 @@ from .views import (
     InvoiceRetrieveView,
     InvoiceUpdateView,
     InvoiceDeleteView,
-    PatientInvoiceListView, 
+    PatientInvoiceListView,
+    PayAppointmentView,
 )
 
 urlpatterns = [
@@ -16,4 +17,5 @@ urlpatterns = [
     path('<int:pk>/update/', InvoiceUpdateView.as_view(), name='update_invoice'),
     path('<int:pk>/delete/', InvoiceDeleteView.as_view(), name='delete_invoice'),
     path('patient/<int:patient_id>/', PatientInvoiceListView.as_view(), name='patient_invoices'),
+    path('appointments/<int:appointment_id>/pay/', PayAppointmentView.as_view(), name='pay_appointment'),
 ]
