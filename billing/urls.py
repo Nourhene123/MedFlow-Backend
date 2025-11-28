@@ -7,6 +7,8 @@ from .views import (
     InvoiceDeleteView,
     PatientInvoiceListView,
     PayAppointmentView,
+    AppointmentPaymentIntentView,
+    StripeWebhookView,
 )
 
 urlpatterns = [
@@ -18,4 +20,6 @@ urlpatterns = [
     path('<int:pk>/delete/', InvoiceDeleteView.as_view(), name='delete_invoice'),
     path('patient/<int:patient_id>/', PatientInvoiceListView.as_view(), name='patient_invoices'),
     path('appointments/<int:appointment_id>/pay/', PayAppointmentView.as_view(), name='pay_appointment'),
+    path('appointments/<int:appointment_id>/payment-intent/', AppointmentPaymentIntentView.as_view(), name='appointment_payment_intent'),
+    path('stripe/webhook/', StripeWebhookView.as_view(), name='stripe_webhook'),
 ]

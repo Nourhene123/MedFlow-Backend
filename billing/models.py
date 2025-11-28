@@ -6,10 +6,14 @@ from accounts.models import Patient, User
 
 class Invoice(models.Model):
     STATUS_CHOICES = [
-        ('BROUILLON', 'Brouillon'),
-        ('EMISE', 'Émise'),
-        ('PAYEE', 'Payée'),
-        ('ANNULEE', 'Annulée'),
+        ('PENDING', 'Pending'),
+        ('PAID', 'Paid'),
+        ('FAILED', 'Failed'),
+    ]
+    
+    PAYMENT_TYPE_CHOICES = [
+        ('FULL', 'Paiement complet'),
+        ('HALF', 'Acompte 50%'),
     ]
 
     appointment = models.OneToOneField(
@@ -37,12 +41,20 @@ class Invoice(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    stripe_payment_intent_id = models.CharField(max_length=255, null=True, blank=True)
+    stripe_checkout_session_id = models.CharField(max_length=255, null=True, blank=True)
+    payment_type = models.CharField(
+        max_length=4,
+        choices=PAYMENT_TYPE_CHOICES,
+        default='FULL',
+        verbose_name="Type de paiement"
+    )
+
     class Meta:
         ordering = ['-date_emission']
 
     def __str__(self):
         return f"{self.numero} - {self.patient.get_full_name()}"
-
     def save(self, *args, **kwargs):
         if not self.numero:
             last = Invoice.objects.order_by('-id').first()
@@ -57,3 +69,29 @@ class Invoice(models.Model):
             self.clinique = self.patient.clinique
 
         super().save(*args, **kwargs)
+        
+    def set_status(self, status, save=True):
+        """Set the status of the invoice and handle any related logic."""
+        if status not in dict(self.STATUS_CHOICES).keys():
+            raise ValueError(f"Invalid status: {status}. Must be one of {list(dict(self.STATUS_CHOICES).keys())}")
+            
+        self.status = status
+        
+        # If status is being set to PAID, update the payment date
+        if status == 'PAID' and not self.date_emission:
+            self.date_emission = timezone.now()
+            
+        if save:
+            self.save(update_fields=['status', 'date_emission', 'updated_at'] if status == 'PAID' else ['status', 'updated_at'])
+    
+    def get_remaining_balance(self):
+        """Calculate remaining balance for partial payments."""
+        if self.payment_type == 'HALF':
+            return self.montant_ht  # Returns the other half (since montant_ht is half the total)
+        return Decimal('0.00')
+        
+    def get_total_amount(self):
+        """Get the total amount including any remaining balance."""
+        if self.payment_type == 'HALF':
+            return self.montant_ht * 2
+        return self.montant_ht
