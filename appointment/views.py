@@ -28,7 +28,7 @@ class AppointmentListView(generics.ListAPIView):
 
     def get_queryset(self):
         user = self.request.user
-        queryset = Appointment.objects.select_related('patient', 'medecin', 'clinique')
+        queryset = Appointment.objects.select_related('patient', 'medecin', 'clinique','invoice')
 
         # RÉCEPTIONNISTE : SA CLINIQUE
         if user.user_type == 'RECEPTIONIST':
@@ -90,7 +90,27 @@ class AppointmentCreateView(generics.CreateAPIView):
 
     def perform_create(self, serializer):
         medecin = serializer.validated_data['medecin']
-        serializer.save(clinique=medecin.clinique)
+        appointment = serializer.save(clinique=medecin.clinique)
+        
+        # Create a default invoice for the appointment
+        from billing.models import Invoice
+        from decimal import Decimal
+        
+        # Try to get the doctor's consultation fee, default to 0 if not set
+        default_amount = getattr(medecin, 'consultation_fee', Decimal('0'))
+        
+        # Create the invoice
+        Invoice.objects.create(
+            appointment=appointment,
+            patient=appointment.patient,
+            issued_by=self.request.user,
+            clinique=appointment.clinique,
+            montant_ht=default_amount,
+            status='PENDING',
+            description=f"Facture pour la consultation du {appointment.date.strftime('%d/%m/%Y')} avec Dr. {medecin.get_full_name()}",
+            tva=20.0  # Default TVA rate of 20%
+        )
+        appointment.refresh_from_db()
 
 # === DÉTAIL, MISE À JOUR, SUPPRESSION ===
 class AppointmentRetrieveView(generics.RetrieveAPIView):

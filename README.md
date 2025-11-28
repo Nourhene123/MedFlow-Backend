@@ -32,6 +32,82 @@ finnaly run the server :
 python manage.py runserver
 ```
 
+## Stripe Payment Integration Testing
+
+To test the Stripe payment functionality, follow these steps:
+
+### Prerequisites
+1. Ensure you have the following environment variables set in your `.env` file:
+   ```
+   STRIPE_SECRET_KEY=your_stripe_secret_key
+   STRIPE_WEBHOOK_SECRET=your_stripe_webhook_secret
+   STRIPE_PUBLISHABLE_KEY=your_stripe_publishable_key
+   FRONTEND_URL=http://localhost:3000  # Your frontend URL
+   ```
+
+2. Install the required dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+### Testing Payment Flow
+
+#### 1. Test Credit Card Numbers
+Use these test card numbers for different scenarios:
+- **Success**: `4242 4242 4242 4242`
+- **Requires Authentication**: `4000 0025 0000 3155`
+- **Insufficient Funds**: `4000 0000 0000 9995`
+- **Generic Decline**: `4000 0000 0000 0002`
+- **Expired Card**: `4000 0000 0000 0069`
+
+#### 2. Testing Webhooks (Local Development)
+1. Install the Stripe CLI:
+   ```bash
+   # For Windows
+   winget install stripe.stripe-cli
+   ```
+
+2. Log in to your Stripe account:
+   ```bash
+   stripe login
+   ```
+
+3. Forward webhook events to your local server:
+   ```bash
+   stripe listen --forward-to localhost:8000/api/webhooks/stripe/
+   ```
+   This will provide you with a webhook signing secret to add to your `.env` file.
+
+#### 3. Common Test Scenarios
+- **Successful Payment**
+  - Use card: `4242 4242 4242 4242`
+  - Verify the payment is marked as successful in the database
+  - Check if the appointment status is updated
+  - Verify the invoice status is set to 'paid'
+
+- **Failed Payment**
+  - Use card: `4000 0000 0000 0002`
+  - Verify the payment failure is handled gracefully
+  - Check if appropriate error messages are shown to the user
+  - Verify the appointment status remains as 'pending_payment'
+
+- **Webhook Events**
+  - Test different webhook events:
+    - `payment_intent.succeeded`
+    - `payment_intent.payment_failed`
+    - `checkout.session.completed`
+  - Verify the system handles each event type correctly
+
+#### 4. Testing in Different Environments
+- **Development**: Use test mode keys and test cards
+- **Staging**: Use a separate Stripe account in test mode
+- **Production**: Always test with real payments in a controlled manner
+
+#### 5. Monitoring and Logging
+- Check Django admin for payment and invoice statuses
+- Monitor Stripe Dashboard for webhook deliveries
+- Check server logs for any errors during payment processing
+
 ## Getting started
 
 To make it easy for you to get started with GitLab, here's a list of recommended next steps.
