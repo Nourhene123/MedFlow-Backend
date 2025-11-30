@@ -54,7 +54,7 @@ INSTALLED_APPS = [
     'rest_framework_simplejwt.token_blacklist',
     'patient',
     'django_filters',
-    
+    'django_prometheus',
 ]
 CORS_PREFLIGHT_MAX_AGE = 86400
 
@@ -77,6 +77,7 @@ CORS_ALLOW_HEADERS = [
     "x-requested-with",
 ]
 MIDDLEWARE = [
+    'django_prometheus.middleware.PrometheusBeforeMiddleware',
     'corsheaders.middleware.CorsMiddleware',  # ✅ DOIT ÊTRE ABSOLUMENT EN PREMIER
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -86,6 +87,8 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     'billing.middleware.PatientInvoicesRedirectMiddleware',
+    'django_prometheus.middleware.PrometheusAfterMiddleware',
+
 ]
 CORS_ALLOW_ALL_ORIGINS = DEBUG  # Seulement en développement
 CORS_ALLOW_CREDENTIALS = True
