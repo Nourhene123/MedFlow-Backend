@@ -67,10 +67,11 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = "medflow_backend.urls"
+CORS_ALLOW_ALL_ORIGINS = True  # For development only
+#CORS_ALLOWED_ORIGINS = [
+ #   "http://localhost:3000",  
 
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",  
-]
+#]
 
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),  
@@ -169,3 +170,5 @@ STATIC_ROOT = os.path.join(BASE_DIR,'staticfiles')
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+STRIPE_SECRET_KEY="STRIPE_SECRET_KEY_REMOVED"
+STRIPE_WEBHOOK_SECRET ="STRIPE_WEBHOOK_SECRET_REMOVED"

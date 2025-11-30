@@ -9,6 +9,7 @@ urlpatterns = [
     path('<int:pk>/update/', views.AppointmentUpdateView.as_view(), name='appointment-update'),
     path('<int:pk>/delete/', views.AppointmentDeleteView.as_view(), name='appointment-delete'),
     path('patient/<int:patient_id>/', views.PatientAppointmentListView.as_view(), name='patient-appointments'),
+    path('dashboard/', views.doctor_dashboard_summary, name='doctor-dashboard-summary'),
     path('consultations/today/',views.consultations_today, name='consultations-today'),
     # CRÉNEAUX DISPONIBLES
     path('available-slots/', views.get_available_slots, name='available-slots'),

@@ -1,6 +1,7 @@
 # accounts/models.py
 from enum import Enum
 from django.utils import timezone
+from django.utils.crypto import get_random_string
 from django.db import models
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.contrib.postgres.fields import ArrayField
@@ -36,6 +37,10 @@ class CustomUserManager(BaseUserManager):
         extra_fields.setdefault('is_superuser', True)
         extra_fields.setdefault('user_type', 'ADMIN')
         return self.create_user(email, password, **extra_fields)
+    
+    def make_random_password(self, length=10, allowed_chars='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'):
+        """Reintroduce removed Django helper for backward compatibility."""
+        return get_random_string(length, allowed_chars)
     
 class User(AbstractBaseUser, PermissionsMixin):
     USER_TYPES = [

@@ -7,6 +7,8 @@ from .views import (
     MedicalRecordUpdateView,
     MedicalRecordDeleteView,
     PatientMedicalRecordListView,
+    MedicalFileDetailView,
+    latest_medical_record,
     create_from_consultation,
 )
 
@@ -18,4 +20,6 @@ urlpatterns = [
     path('<int:pk>/delete/', MedicalRecordDeleteView.as_view(), name='delete_medical_record'),
     path('create-from-consultation/', create_from_consultation, name='create-ordonnance-from-consultation'),
     path('patient/<int:patient_id>/', PatientMedicalRecordListView.as_view(), name='patient_medical_records'),
+    path('medical-file/<int:patient_id>/', MedicalFileDetailView.as_view(), name='medical_file_detail'),
+    path('patient/<int:patient_id>/latest-record/', latest_medical_record, name='patient_latest_medical_record'),
 ]
