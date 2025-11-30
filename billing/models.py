@@ -200,7 +200,7 @@ class Invoice(models.Model):
 
         # Sauvegarde classique
         super().save(*args, **kwargs)
-            def set_status(self, status, save=True):
+    def set_status(self, status, save=True):
         """Set the status of the invoice and handle any related logic."""
         if status not in dict(self.STATUS_CHOICES).keys():
             raise ValueError(f"Invalid status: {status}. Must be one of {list(dict(self.STATUS_CHOICES).keys())}")

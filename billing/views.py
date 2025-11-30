@@ -11,7 +11,8 @@ from datetime import datetime, timedelta
 from django.db.models import Sum, Q, F, Value as V, Count, Case, When
 from django.db.models.functions import Concat, TruncMonth, ExtractYear, ExtractMonth
 from django.utils import timezone
-import stripe, filters
+import stripe
+from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.conf import settings
@@ -41,10 +42,8 @@ from accounts.permissions import HasEnumPermission
 from appointment.models import Appointment
 
 from .models import Invoice
-from .serializers import InvoiceSerializer
 
 from .models import Invoice
-from .serializers import InvoiceSerializer
 
 # ==================== FILTRES PERSONNALISÉS AVANCÉS ====================
 class InvoiceFilter(django_filters.FilterSet):
@@ -78,7 +77,7 @@ class InvoiceFilter(django_filters.FilterSet):
 class InvoiceListView(generics.ListAPIView):
     serializer_class = InvoiceListSerializer
     permission_classes = [IsAuthenticated, HasEnumPermission]
-    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_class = InvoiceFilter
     search_fields = ['numero', 'patient__firstname', 'patient__lastname', 'description']
     ordering_fields = ['date_emission', 'montant_ttc', 'status', 'numero', 'date_echeance']

@@ -6,7 +6,7 @@ from .views import (
     PatientInvoiceListView, PayAppointmentView,
     FinancialDashboardView, PatientInvoiceStatsView,
     InvoiceOverdueView, MonthlyStatsView, InvoiceExportView, 
-    SendToPatientPortalView, DownloadInvoiceView,PatientInvoicesCompatibilityView
+    SendToPatientPortalView, DownloadInvoiceView,PatientInvoicesCompatibilityView,
     AppointmentPaymentIntentView,
     StripeWebhookView,
 )
