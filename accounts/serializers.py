@@ -169,10 +169,10 @@ class PatientCreateSerializer(serializers.Serializer):
     )
 
     def create(self, validated_data):
-        password = validated_data.pop('password')
+        password = validated_data.pop('password', None)
         patient = Patient(**validated_data)
         patient.user_type = 'PATIENT'
-        patient.set_password(password)
+        patient.set_password(password or Patient.objects.make_random_password())
         patient.save()
         return patient
 

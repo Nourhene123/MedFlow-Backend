@@ -197,3 +197,49 @@ For open source projects, say how it is licensed.
 
 ## Project status
 If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+
+
+ TABLEAU DE BORD
+
+GET /api/invoices/dashboard/ – Statistiques financières complètes
+
+GET /api/invoices/stats/monthly/ – Évolution mensuelle sur 12 mois
+
+GET /api/invoices/overdue/ – Factures en retard
+
+ GESTION FACTURES (CRUD)
+
+GET /api/invoices/ – Liste avec filtres
+
+POST /api/invoices/create/ – Création facture + articles
+
+GET /api/invoices/{id}/ – Détails complets
+
+PATCH /api/invoices/{id}/update/ – Modification
+
+DELETE /api/invoices/{id}/delete/ – Suppression
+
+👤 GESTION PATIENTS
+
+GET /api/invoices/patient/{id}/ – Historique patient
+
+GET /api/invoices/patient/{id}/stats/ – Statistiques patient
+
+ PAIEMENTS
+
+POST /api/invoices/appointments/{id}/pay/ – Paiement d’un rendez-vous
+
+ FONCTIONNALITÉS CLÉS
+
+ Numérotation automatique : INV-2025-000001
+ Calculs TVA / montants
+ Détection des factures en retard
+ Génération automatique de statistiques
+
+ Filtres Disponibles
+?status=EMISE
+?payment_status=PAID
+?date_from=2024-01-01&date_to=2024-01-31
+?period=month
+?search=nom
+?ordering=-montant_ttc

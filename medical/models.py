@@ -19,6 +19,9 @@ class MedicalRecord(models.Model):
     taille = models.FloatField(null=True, blank=True)
     tension = models.CharField(max_length=20, blank=True)
     temperature = models.FloatField(null=True, blank=True)
+    heart_rate = models.PositiveIntegerField(null=True, blank=True)
+    spo2 = models.PositiveIntegerField(null=True, blank=True)
+    glycemia = models.FloatField(null=True, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -43,3 +46,27 @@ class MedicalRecord(models.Model):
             if appointment.status != 'TERMINE':
                 appointment.status = 'TERMINE'
                 appointment.save(update_fields=['status'])
+
+
+class MedicalFile(models.Model):
+    patient = models.OneToOneField(Patient, on_delete=models.CASCADE, related_name='medical_file')
+    clinique = models.ForeignKey("clinique.Clinique", on_delete=models.CASCADE, null=True, blank=True, related_name='medical_files')
+    allergies = models.TextField(blank=True)
+    antecedents_familiaux = models.TextField(blank=True)
+    antecedents_personnels = models.TextField(blank=True)
+    traitements_en_cours = models.TextField(blank=True)
+    notes_importantes = models.TextField(blank=True)
+    updated_by = models.ForeignKey(Medecin, on_delete=models.SET_NULL, null=True, blank=True, related_name='updated_medical_files')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+
+    def __str__(self):
+        return f"Fiche médicale de {self.patient.get_full_name()}"
+
+    def save(self, *args, **kwargs):
+        if not self.clinique_id and self.patient and self.patient.clinique_id:
+            self.clinique = self.patient.clinique
+        super().save(*args, **kwargs)

@@ -1,6 +1,8 @@
 # appointment/serializers.py
 from rest_framework import serializers
 from .models import Appointment
+from medical.models import MedicalRecord
+
 from accounts.models import Patient, Medecin
 from accounts.serializers import PatientSerializer, MedecinSerializer
 
@@ -49,3 +51,28 @@ class AppointmentSerializer(serializers.ModelSerializer):
             'invoice_status', 'is_paid'
         ]
         read_only_fields = ['clinique', 'created_at', 'clinique_name', 'status_display', 'invoice_status', 'is_paid']
+
+
+class MedicalRecordSummarySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = MedicalRecord
+        fields = [
+            'poids', 'taille', 'tension', 'temperature',
+            'heart_rate', 'spo2', 'glycemia',
+            'diagnostic', 'traitement', 'ordonnance', 'notes'
+        ]
+
+
+class AppointmentHistorySerializer(serializers.ModelSerializer):
+    medecin_name = serializers.SerializerMethodField()
+    medical_record = MedicalRecordSummarySerializer(read_only=True)
+
+    class Meta:
+        model = Appointment
+        fields = ['id', 'date', 'motif', 'medecin_name', 'medical_record']
+
+    def get_medecin_name(self, obj):
+        medecin = getattr(obj, 'medecin', None)
+        if medecin:
+            return medecin.get_full_name()
+        return None
