@@ -11,28 +11,33 @@ class AIModelService:
     def __new__(cls):
         if cls._instance is None:
             cls._instance = super(AIModelService, cls).__new__(cls)
-            cls._instance._initialize_model()
+            cls._instance.model = None
+            cls._instance.tokenizer = None
         return cls._instance
 
-    def _initialize_model(self):
-        """Initialise le modèle et le tokenizer"""
-        try:
-            model_name = getattr(settings, 'BIOMISTRAL_MODEL', 'BioMistral/BioMistral-7B')
-            self.tokenizer = AutoTokenizer.from_pretrained(model_name)
-            self.model = AutoModelForCausalLM.from_pretrained(
-                model_name,
-                device_map="auto",
-                torch_dtype=torch.float16 if torch.cuda.is_available() else torch.float32,
-                load_in_4bit=True,
-                trust_remote_code=True
-            )
-            logger.info("Modèle BioMistral chargé avec succès")
-        except Exception as e:
-            logger.error(f"Erreur lors du chargement du modèle: {str(e)}")
-            raise
+    def load_model(self):
+        """Charge le modèle manuellement quand nécessaire"""
+        if self.model is None or self.tokenizer is None:
+            try:
+                model_name = getattr(settings, 'BIOMISTRAL_MODEL', 'BioMistral/BioMistral-7B')
+                self.tokenizer = AutoTokenizer.from_pretrained(model_name)
+                self.model = AutoModelForCausalLM.from_pretrained(
+                    model_name,
+                    device_map="auto",
+                    torch_dtype=torch.float16 if torch.cuda.is_available() else torch.float32,
+                    load_in_4bit=True,
+                    trust_remote_code=True
+                )
+                logger.info("Modèle BioMistral chargé avec succès")
+            except Exception as e:
+                logger.error(f"Erreur lors du chargement du modèle: {str(e)}")
+                raise
 
     def generate_medical_suggestion(self, prompt: str, max_length: int = 500, temperature: float = 0.7) -> str:
         """Génère une suggestion médicale basée sur le prompt"""
+        if self.model is None or self.tokenizer is None:
+            return "Le modèle n'est pas chargé. Veuillez d'abord appeler la méthode load_model()."
+            
         try:
             # Formatage du prompt pour le modèle
             formatted_prompt = f"""

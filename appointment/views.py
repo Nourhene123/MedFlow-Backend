@@ -4,6 +4,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework import generics, status, serializers
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
 from accounts.models import Patient, Medecin, Receptionniste, PermissionEnum
 from accounts.permissions import HasEnumPermission
@@ -528,3 +529,45 @@ def patient_history(request, patient_id):
 
     serializer = AppointmentHistorySerializer(appointments, many=True)
     return Response(serializer.data)
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def check_appointment_availability(request):
+    """Vérifie s'il existe déjà un rendez-vous sur le créneau demandé.
+
+    Paramètres requis (query string) :
+    - doctor_id : ID du médecin
+    - date_time : datetime ISO (ex: 2025-12-01T14:30:00)
+    - duration  : durée en minutes (optionnel, défaut 30)
+    """
+    doctor_id = request.GET.get('doctor_id')
+    date_time_str = request.GET.get('date_time')
+    duration = int(request.GET.get('duration', 30))
+
+    if not doctor_id or not date_time_str:
+        return Response(
+            {'error': 'Les paramètres doctor_id et date_time sont obligatoires'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    try:
+        doctor = Medecin.objects.get(id=doctor_id)
+        requested_datetime = timezone.make_aware(datetime.fromisoformat(date_time_str))
+    except (Medecin.DoesNotExist, ValueError, TypeError):
+        return Response(
+            {'error': 'ID de médecin invalide ou format de date incorrect'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    end_datetime = requested_datetime + timedelta(minutes=duration)
+
+    overlapping_appointments = Appointment.objects.filter(
+        medecin=doctor,
+        date__lt=end_datetime,
+        date__gte=requested_datetime,
+        status__in=['PROGRAMME', 'CONFIRME']
+    ).exists()
+
+    return Response({
+        'available': not overlapping_appointments,
+        'message': 'Créneau déjà réservé' if overlapping_appointments else 'Créneau disponible'
+    })

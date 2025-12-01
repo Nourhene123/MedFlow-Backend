@@ -14,7 +14,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.authentication import SessionAuthentication, TokenAuthentication
 
-from .services import get_ai_service
+from .services import ai_service
 from .models import Conversation, Message
 from .serializers import (
     MessageSerializer,
@@ -30,7 +30,44 @@ class BaseAPIView(APIView):
     authentication_classes = [SessionAuthentication, TokenAuthentication]
     permission_classes = [IsAuthenticated]
 
-
+# Move this class after BaseAPIView
+class GenerateMedicalSuggestionView(BaseAPIView):
+    """
+    API endpoint for generating medical suggestions based on symptoms.
+    
+    POST /api/ai/generate-suggestion/ - Generate a medical suggestion
+    """
+    
+    def post(self, request, format=None):
+        """Generate a medical suggestion based on symptoms and patient history."""
+        symptoms = request.data.get('symptoms', '')
+        patient_history = request.data.get('patient_history', '')
+        
+        if not symptoms:
+            return Response(
+                {'error': 'Symptoms are required'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            # Generate the suggestion using the global ai_service instance
+            suggestion = ai_service.generate_suggestion(
+                symptoms=symptoms,
+                patient_history=patient_history,
+                user=request.user
+            )
+            
+            return Response({
+                'suggestion': suggestion,
+                'status': 'success'
+            })
+            
+        except Exception as e:
+            logger.error(f"Error generating suggestion: {str(e)}", exc_info=True)
+            return Response(
+                {'error': 'Failed to generate suggestion'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 class ConversationListView(BaseAPIView):
     """
     API endpoint for listing and creating conversations.
@@ -133,10 +170,7 @@ class MessageView(BaseAPIView):
             )
         
         try:
-            # Get the AI service instance
-            ai_service = get_ai_service()
-            
-            # Process the message
+            # Process the message using the global ai_service instance
             result = ai_service.process_message(
                 user_message=serializer.validated_data['content'],
                 conversation_id=serializer.validated_data.get('conversation_id'),
