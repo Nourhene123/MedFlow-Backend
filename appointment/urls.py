@@ -1,4 +1,4 @@
-# appointment/urls.py
+ # appointment/urls.py
 from django.urls import path
 from . import views
 
@@ -17,4 +17,7 @@ urlpatterns = [
     path('save-medical-record/', views.save_medical_record, name='save-medical-record'),
     path('<int:pk>/finish/', views.finish_appointment, name='finish-appointment'),
     path('patients/<int:patient_id>/history/', views.patient_history, name='patient-history'),
+    path('check-availability/', views.check_appointment_availability, name='check-availability'),
+
 ]
+
