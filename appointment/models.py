@@ -28,6 +28,7 @@ class Appointment(models.Model):
     motif = models.TextField(blank=True)
     notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
     medical_record = models.OneToOneField(
         'medical.MedicalRecord',
         on_delete=models.SET_NULL,

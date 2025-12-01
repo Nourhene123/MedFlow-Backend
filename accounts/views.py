@@ -15,9 +15,12 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework.decorators import api_view, permission_classes
 from .serializers import MedecinCreateSerializer
 from .permissions import IsManagerUserType, HasEnumPermission, IsAdminUserType
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, render
 from rest_framework.views import APIView
-from .models import User, Manager, Medecin, PermissionEnum,Patient,Receptionniste
+from .models import User, Manager, Medecin, PermissionEnum, Patient, Receptionniste
+from medical.models import MedicalFile
+from .forms import SimpleUserCreationForm
+from django.contrib import messages
 
 class LoginView(TokenObtainPairView):
     permission_classes = []
@@ -236,17 +239,27 @@ def list_medecins_view(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated, HasEnumPermission])
 def create_patient_view(request):
-    if not request.user.has_permission_code('ADD_USER'):
+    user = request.user
+
+    if user.user_type != 'RECEPTIONIST' and not user.has_permission_code('ADD_USER'):
         return Response({"error": "ADD_USER requis"}, status=403)
 
-    print("=== DEBUG REQUEST DATA ===")
-    print("Raw data:", request.data)
-    print("User:", request.user.email)
+    data = request.data.copy()
 
-    serializer = PatientCreateSerializer(data=request.data)
+    if user.user_type == 'RECEPTIONIST':
+        if not user.clinique_id:
+            return Response({"error": "Réceptionniste sans clinique"}, status=400)
+        data['clinique_id'] = user.clinique_id
+
+    serializer = PatientCreateSerializer(data=data)
     if serializer.is_valid():
-        print("VALIDATED DATA:", serializer.validated_data)
         patient = serializer.save()
+
+        MedicalFile.objects.get_or_create(
+            patient=patient,
+            defaults={'clinique': patient.clinique}
+        )
+
         return Response({
             "message": "Patient créé",
             "patient": {
@@ -256,8 +269,6 @@ def create_patient_view(request):
             }
         }, status=201)
     else:
-        print("=== VALIDATION ERRORS ===")
-        print("Errors:", serializer.errors)
         return Response({
             "error": "Données invalides",
             "details": serializer.errors
@@ -393,6 +404,25 @@ def list_patients_by_receptionniste_clinique(request):
         },
         "patients": serializer.data
     })
+
+
+def create_user_template_view(request):
+    form = SimpleUserCreationForm(request.POST or None)
+    created_user = None
+
+    if request.method == 'POST' and form.is_valid():
+        created_user = form.save()
+        messages.success(request, f"Utilisateur {created_user.email} créé avec succès")
+        form = SimpleUserCreationForm()
+
+    return render(
+        request,
+        'accounts/create_user.html',
+        {
+            'form': form,
+            'created_user': created_user,
+        }
+    )
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def list_medecins_by_receptionniste_clinique(request):

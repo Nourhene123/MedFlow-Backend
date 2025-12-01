@@ -26,6 +26,6 @@ urlpatterns = [
     path('api/medical/', include('medical.urls')),
     path('api/invoices/', include('billing.urls')),
     path('api/ai/', include('AiAssistant.urls')),
-    
-
+    path('api/patient/', include('patient.urls')),
+    path("", include("django_prometheus.urls")),
 ]

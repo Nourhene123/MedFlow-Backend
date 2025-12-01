@@ -5,14 +5,13 @@ from rest_framework import generics, status, serializers
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.decorators import api_view, permission_classes
-from accounts.models import Patient, Medecin, Receptionniste
+from accounts.models import Patient, Medecin, Receptionniste, PermissionEnum
 from accounts.permissions import HasEnumPermission
-from accounts.models import PermissionEnum
 from .models import Appointment, DoctorAvailability
+from .serializers import AppointmentSerializer, AppointmentHistorySerializer
+from datetime import datetime, timedelta, time, date
 from .serializers import AppointmentSerializer
-from datetime import datetime, timedelta, time,date
-from .serializers import AppointmentSerializer
-from medical.models import MedicalRecord
+from medical.models import MedicalRecord, MedicalFile
 import jwt
 from django.conf import settings
 
@@ -23,12 +22,20 @@ class AppointmentListView(generics.ListAPIView):
     permission_classes = [IsAuthenticated, HasEnumPermission]
     pagination_class = None  # Pagination manuelle
 
-    def get_required_permission_for_action(self):
-        return PermissionEnum.MANAGE_APPOINTMENTS.value
+    def required_permission(self):
+        user = getattr(self.request, 'user', None)
+        print(f"DEBUG: user={user}, user_type={getattr(user, 'user_type', None) if user else None}")
+        if user and getattr(user, 'user_type', None) in ['DOCTOR', 'RECEPTIONIST']:
+            print("DEBUG: Doctor or Receptionist detected - no permission required")
+            return None
+        required_perm = PermissionEnum.MANAGE_APPOINTMENTS.value
+        print(f"DEBUG: Required permission: {required_perm}")
+        print(f"DEBUG: User permissions: {getattr(user, 'permissions', None) if user else None}")
+        return required_perm
 
     def get_queryset(self):
         user = self.request.user
-        queryset = Appointment.objects.select_related('patient', 'medecin', 'clinique')
+        queryset = Appointment.objects.select_related('patient', 'medecin', 'clinique','invoice')
 
         # RÉCEPTIONNISTE : SA CLINIQUE
         if user.user_type == 'RECEPTIONIST':
@@ -46,6 +53,9 @@ class AppointmentListView(generics.ListAPIView):
             if not cliniques.exists():
                 return Appointment.objects.none()
             queryset = queryset.filter(clinique__in=cliniques)
+        # DOCTEUR : SES RDV UNIQUEMENT
+        elif user.user_type == 'DOCTOR':
+            queryset = queryset.filter(medecin=user)
         else:
             return Appointment.objects.none()
 
@@ -90,7 +100,27 @@ class AppointmentCreateView(generics.CreateAPIView):
 
     def perform_create(self, serializer):
         medecin = serializer.validated_data['medecin']
-        serializer.save(clinique=medecin.clinique)
+        appointment = serializer.save(clinique=medecin.clinique)
+        
+        # Create a default invoice for the appointment
+        from billing.models import Invoice
+        from decimal import Decimal
+        
+        # Try to get the doctor's consultation fee, default to 0 if not set
+        default_amount = getattr(medecin, 'consultation_fee', Decimal('0'))
+        
+        # Create the invoice
+        Invoice.objects.create(
+            appointment=appointment,
+            patient=appointment.patient,
+            issued_by=self.request.user,
+            clinique=appointment.clinique,
+            montant_ht=default_amount,
+            status='PENDING',
+            description=f"Facture pour la consultation du {appointment.date.strftime('%d/%m/%Y')} avec Dr. {medecin.get_full_name()}",
+            tva=20.0  # Default TVA rate of 20%
+        )
+        appointment.refresh_from_db()
 
 # === DÉTAIL, MISE À JOUR, SUPPRESSION ===
 class AppointmentRetrieveView(generics.RetrieveAPIView):
@@ -247,6 +277,55 @@ def doctor_agenda_view(request):
         return Response({'error': str(e)}, status=500)
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
+def doctor_dashboard_summary(request):
+    if request.user.user_type != 'DOCTOR':
+        return Response({'detail': "Accès réservé aux médecins"}, status=status.HTTP_403_FORBIDDEN)
+
+    try:
+        medecin = Medecin.objects.get(id=request.user.id)
+    except Medecin.DoesNotExist:
+        return Response({'detail': "Profil médecin introuvable"}, status=status.HTTP_403_FORBIDDEN)
+
+    today = date.today()
+
+    today_consultations = Appointment.objects.filter(
+        medecin=medecin,
+        date__date=today
+    ).count()
+
+    total_patients = (
+        Appointment.objects
+        .filter(medecin=medecin)
+        .values('patient_id')
+        .distinct()
+        .count()
+    )
+
+    pending_prescriptions = Appointment.objects.filter(
+        medecin=medecin,
+        status='PROGRAMME'
+    ).filter(
+        Q(medical_record__isnull=True) |
+        Q(medical_record__ordonnance__isnull=True) |
+        Q(medical_record__ordonnance__exact='')
+    ).count()
+
+    active_treatments = MedicalRecord.objects.filter(
+        medecin=medecin
+    ).exclude(
+        Q(traitement__isnull=True) | Q(traitement__exact='')
+    ).count()
+
+    return Response({
+        "today_consultations": today_consultations,
+        "total_patients": total_patients,
+        "pending_prescriptions": pending_prescriptions,
+        "active_treatments": active_treatments,
+    })
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
 def consultations_today(request):
     try:
         medecin = Medecin.objects.get(id=request.user.id)
@@ -293,6 +372,7 @@ def open_consultation(request, appointment_id):
     )
 
     patient = appointment.patient  # C'est déjà un objet Patient → tous les champs sont là !
+    medical_file = getattr(patient, 'medical_file', None)
 
     return Response({
         "appointment": {
@@ -302,6 +382,7 @@ def open_consultation(request, appointment_id):
             "status": appointment.status
         },
         "patient": {
+            "id": patient.id,
             "firstname": patient.firstname or "",
             "lastname": patient.lastname or "",
         },
@@ -314,6 +395,13 @@ def open_consultation(request, appointment_id):
             "insurance_provider": patient.insurance_provider or "",
             "insurance_number": patient.insurance_number or "",
         },
+        "medical_file": medical_file and {
+            "allergies": medical_file.allergies or "",
+            "antecedents_familiaux": medical_file.antecedents_familiaux or "",
+            "antecedents_personnels": medical_file.antecedents_personnels or "",
+            "traitements_en_cours": medical_file.traitements_en_cours or "",
+            "notes_importantes": medical_file.notes_importantes or "",
+        } or None,
         "medical_record": appointment.medical_record and {
             "diagnostic": appointment.medical_record.diagnostic or "",
             "traitement": appointment.medical_record.traitement or "",
@@ -323,11 +411,15 @@ def open_consultation(request, appointment_id):
             "taille": appointment.medical_record.taille or "",
             "tension": appointment.medical_record.tension or "",
             "temperature": appointment.medical_record.temperature or "",
+            "heart_rate": appointment.medical_record.heart_rate or "",
+            "spo2": appointment.medical_record.spo2 or "",
+            "glycemia": appointment.medical_record.glycemia or "",
         } or None
     })
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def save_medical_record(request):
+
     appointment_id = request.data.get('appointment')
     if not appointment_id:
         return Response({'error': 'appointment requis'}, status=400)
@@ -359,7 +451,7 @@ def save_medical_record(request):
 
     # Mise à jour des champs
     updated = False
-    for field in ['diagnostic', 'traitement', 'ordonnance', 'notes', 'poids', 'taille', 'tension', 'temperature']:
+    for field in ['diagnostic', 'traitement', 'ordonnance', 'notes', 'poids', 'taille', 'tension', 'temperature', 'heart_rate', 'spo2', 'glycemia']:
         if field in request.data:
             value = request.data[field] if request.data[field] not in [None, ''] else ''
             if getattr(medical_record, field) != value:
@@ -368,6 +460,38 @@ def save_medical_record(request):
 
     if updated:
         medical_record.save()
+
+    # Ensure patient has an up-to-date medical file when the consultation ends
+    medical_file, _ = MedicalFile.objects.get_or_create(
+        patient=appointment.patient,
+        defaults={'clinique': appointment.clinique}
+    )
+
+    medical_file_updates = {}
+
+    if medical_file.clinique_id is None and appointment.clinique_id:
+        medical_file_updates['clinique'] = appointment.clinique
+
+    # Allow explicit overrides from request payload
+    if 'notes_importantes' in request.data:
+        medical_file_updates['notes_importantes'] = request.data.get('notes_importantes', '')
+    elif medical_record.notes:
+        medical_file_updates['notes_importantes'] = medical_record.notes
+
+    if 'traitements_en_cours' in request.data:
+        medical_file_updates['traitements_en_cours'] = request.data.get('traitements_en_cours', '')
+    elif medical_record.traitement:
+        medical_file_updates['traitements_en_cours'] = medical_record.traitement
+
+    for field in ['allergies', 'antecedents_familiaux', 'antecedents_personnels']:
+        if field in request.data:
+            medical_file_updates[field] = request.data.get(field, '')
+
+    if medical_file_updates:
+        for field, value in medical_file_updates.items():
+            setattr(medical_file, field, value)
+        medical_file.updated_by = medecin_instance
+        medical_file.save()
 
     return Response({
         "success": True,
@@ -391,11 +515,16 @@ def finish_appointment(request, pk):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def patient_history(request, patient_id):
+    user = request.user
+
+    if user.user_type != 'DOCTOR':
+        return Response({'detail': "Accès réservé aux médecins"}, status=status.HTTP_403_FORBIDDEN)
+
     appointments = Appointment.objects.filter(
         patient_id=patient_id,
-        doctor=request.user,
-        status="TERMINE"
-    ).select_related('medical_record').order_by('-date')
+        medecin_id=user.id,
+        status='TERMINE'
+    ).select_related('medical_record', 'medecin').order_by('-date')
 
     serializer = AppointmentHistorySerializer(appointments, many=True)
     return Response(serializer.data)

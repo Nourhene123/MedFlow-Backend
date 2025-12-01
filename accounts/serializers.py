@@ -1,6 +1,8 @@
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from .models import User, Manager, Medecin, Receptionniste, Patient, PermissionEnum
+from .services import create_typed_user
+
 from clinique.models import Clinique
 from appointment.models import DoctorAvailability
 
@@ -45,12 +47,7 @@ class ManagerCreateSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         clinique = validated_data.pop('clinique', None)
         password = validated_data.pop('password', None)
-        manager = Manager.objects.create_user(**validated_data)
-        manager.set_password(password)
-        manager.user_type = 'MANAGER'
-        manager.clinique = clinique
-        manager.save()
-        return manager
+        return create_typed_user(password=password, user_type='MANAGER', clinique=clinique, **validated_data)
 
     def to_representation(self, instance):
         return {
@@ -76,11 +73,7 @@ class UserSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         password = validated_data.pop('password', None)
-        user = User.objects.create(**validated_data)
-        if password is not None:
-            user.set_password(password)
-            user.save()             
-        return user
+        return create_typed_user(password=password, **validated_data)
     
     def update(self, instance, validated_data):
         password = validated_data.pop('password', None)
@@ -176,10 +169,10 @@ class PatientCreateSerializer(serializers.Serializer):
     )
 
     def create(self, validated_data):
-        password = validated_data.pop('password')
+        password = validated_data.pop('password', None)
         patient = Patient(**validated_data)
         patient.user_type = 'PATIENT'
-        patient.set_password(password)
+        patient.set_password(password or Patient.objects.make_random_password())
         patient.save()
         return patient
 
@@ -250,3 +243,7 @@ class ReceptionnisteSerializer(serializers.ModelSerializer):
             'id', 'email', 'firstname', 'lastname', 'phone',
             'work_shift', 'desk_number', 'clinique', 'clinique_name', 'fullname'
         ]
+
+
+class AssignDoctorSerializer(serializers.Serializer):
+    doctor_id = serializers.IntegerField()

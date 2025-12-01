@@ -53,11 +53,33 @@ INSTALLED_APPS = [
     'corsheaders',             
     'accounts.apps.AccountsConfig',
     'rest_framework_simplejwt.token_blacklist',
-    
+    'patient',
+    'django_filters',
+    'django_prometheus',
 ]
+CORS_PREFLIGHT_MAX_AGE = 86400
 
+# Autoriser les cookies
+CORS_ALLOW_CREDENTIALS = True 
+CORS_EXPOSE_HEADERS = [
+    "Content-Disposition",
+    "Content-Type", 
+    "Content-Length",
+]
+CORS_ALLOW_HEADERS = [
+    "accept",
+    "accept-encoding", 
+    "authorization",
+    "content-type",
+    "dnt",
+    "origin",
+    "user-agent",
+    "x-csrftoken",
+    "x-requested-with",
+]
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware',
+    'django_prometheus.middleware.PrometheusBeforeMiddleware',
+    'corsheaders.middleware.CorsMiddleware',  # ✅ DOIT ÊTRE ABSOLUMENT EN PREMIER
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",  
@@ -65,13 +87,19 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    'billing.middleware.PatientInvoicesRedirectMiddleware',
+    'django_prometheus.middleware.PrometheusAfterMiddleware',
+
 ]
+CORS_ALLOW_ALL_ORIGINS = DEBUG  # Seulement en développement
+CORS_ALLOW_CREDENTIALS = True
 
 ROOT_URLCONF = "medflow_backend.urls"
+CORS_ALLOW_ALL_ORIGINS = True  # For development only
+#CORS_ALLOWED_ORIGINS = [
+ #   "http://localhost:3000",  
 
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",  
-]
+#]
 
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),  
@@ -84,7 +112,7 @@ SIMPLE_JWT = {
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -101,7 +129,7 @@ CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels_redis.core.RedisChannelLayer",
         "CONFIG": {
-            "hosts": [("127.0.0.1", 6379)],
+            "hosts": [("127.0.0.1", 6380)],
         },
     },
 }
@@ -124,8 +152,13 @@ ALLOWED_HOSTS = ["*", "localhost", "127.0.0.1"]
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',  # Activez JWT
-        'rest_framework.authentication.SessionAuthentication',       # Gardez session (optionnel)
-    ),
+        'rest_framework.authentication.SessionAuthentication',      
+          # Gardez session (optionnel)
+    ),'DEFAULT_FILTER_BACKENDS': [
+        'django_filters.rest_framework.DjangoFilterBackend',
+        'rest_framework.filters.SearchFilter',
+        'rest_framework.filters.OrderingFilter',
+    ],
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',                # Exige l'authentification par défaut
     ),
@@ -170,5 +203,7 @@ STATIC_ROOT = os.path.join(BASE_DIR,'staticfiles')
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+STRIPE_SECRET_KEY="STRIPE_SECRET_KEY_REMOVED"
+STRIPE_WEBHOOK_SECRET ="STRIPE_WEBHOOK_SECRET_REMOVED"
 
 BIOMISTRAL_MODEL = 'BioMistral/BioMistral-7B'
