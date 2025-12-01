@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     'medical',
     'appointment',
     'billing',
+    'AiAssistant.apps.AiAssistantConfig',
     'rest_framework',          
     'rest_framework_simplejwt',
     #WebSocket  
@@ -52,6 +53,7 @@ INSTALLED_APPS = [
     'corsheaders',             
     'accounts.apps.AccountsConfig',
     'rest_framework_simplejwt.token_blacklist',
+    
 ]
 
 MIDDLEWARE = [
@@ -168,3 +170,5 @@ STATIC_ROOT = os.path.join(BASE_DIR,'staticfiles')
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+BIOMISTRAL_MODEL = 'BioMistral/BioMistral-7B'
