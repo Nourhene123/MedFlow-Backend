@@ -21,7 +21,7 @@ from .views import (
     update_receptionniste_view,
     delete_receptionniste_view,
     create_user_template_view,
-)
+    PatientDetailForStaffSimpleView,)
 
 
 
@@ -53,4 +53,7 @@ urlpatterns = [
     path('receptionnistes/<int:pk>/delete/', delete_receptionniste_view, name='delete_receptionniste'),
     path('users/create/template/', create_user_template_view, name='create_user_template'),
     path('', include(router.urls)),
+    path('patients/<int:pk>/simple/', PatientDetailForStaffSimpleView.as_view(), name='patient-detail-simple'),
+
+
 ]

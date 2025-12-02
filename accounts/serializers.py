@@ -247,3 +247,16 @@ class ReceptionnisteSerializer(serializers.ModelSerializer):
 
 class AssignDoctorSerializer(serializers.Serializer):
     doctor_id = serializers.IntegerField()
+
+
+class PatientSimpleSerializer(serializers.ModelSerializer):
+    """Sérialiseur simplifié pour la page factures"""
+    clinique_name = serializers.CharField(source='clinique.name', read_only=True)
+    
+    class Meta:
+        model = Patient
+        fields = [
+            'id', 'firstname', 'lastname', 'email', 'phone',
+            'date_joined', 'clinique', 'clinique_name'  # date_joined au lieu de created_at
+        ]
+        read_only_fields = ['date_joined']
