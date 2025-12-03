@@ -21,6 +21,7 @@ from .views import (
     update_receptionniste_view,
     delete_receptionniste_view,
     create_user_template_view,
+    patient_count_view,
 )
 
 
@@ -39,6 +40,7 @@ urlpatterns = [
     path('medecins/<int:pk>/', update_medecin_view, name='update_medecin'),
     path('list-medecins/', list_medecins_view, name='list_medecins')
     ,path('create-patient/', create_patient_view, name='create_patient'),
+    path('patients/count/', patient_count_view, name='patient_count'),  # Add this line
 
     path('patients/', list_patients_view, name='list_patients'),
     path('patients/<int:pk>/', update_patient_view, name='update_patient'),

@@ -235,6 +235,11 @@ def list_medecins_view(request):
     medecins = Medecin.objects.all()
     serializer = MedecinSerializer(medecins, many=True)
     return Response(serializer.data)
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def patient_count_view(request):
+    count = Patient.objects.count()
+    return Response({'count': count})
 # === PATIENTS ===
 @api_view(['POST'])
 @permission_classes([IsAuthenticated, HasEnumPermission])
