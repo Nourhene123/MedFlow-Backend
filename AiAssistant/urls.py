@@ -2,7 +2,6 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
-    path('conversations/', views.ConversationListView.as_view(), name='conversation-list'),
-    path('conversations/<uuid:conversation_id>/', views.ConversationDetailView.as_view(), name='conversation-detail'),
-    path('messages/', views.MessageView.as_view(), name='message-send'),
+    path('chat/', views.MedicalAssistantChatView.as_view(), name='ai-chat'),
+    path('suggest/<str:suggestion_type>/', views.MedicalSuggestionView.as_view(), name='medical-suggestion'),
 ]

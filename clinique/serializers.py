@@ -8,7 +8,7 @@ class ManagerMiniSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ['id', 'firstname', 'lastname', 'email']
-
+        read_only = True
 
 class CliniqueSerializer(serializers.ModelSerializer):
     managers = ManagerMiniSerializer(many=True, read_only=True)
@@ -19,23 +19,15 @@ class CliniqueSerializer(serializers.ModelSerializer):
             'id', 'tenant_id', 'name', 'address', 'phone', 'email',
             'created_at', 'managers'
         ]
-        read_only_fields = ['tenant_id', 'id', 'created_at']
+        read_only_fields = ['tenant_id', 'id', 'created_at', 'managers']
 
     def create(self, validated_data):
-        # tenant_id est généré automatiquement dans le modèle
-        clinique = Clinique.objects.create(**validated_data)
-        return clinique
+        # Create the clinic with basic fields
+        return Clinique.objects.create(**validated_data)
 
     def update(self, instance, validated_data):
-        manager_ids = validated_data.pop('manager_ids', None)
-
+        # Only update basic clinic fields
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
-
         instance.save()
-
-        # If manager_ids are provided, update ManyToMany relation
-        if manager_ids is not None:
-            instance.managers.set(manager_ids)
-
         return instance

@@ -8,7 +8,7 @@ from .views import (
     InvoiceOverdueView, MonthlyStatsView, InvoiceExportView, 
     SendToPatientPortalView, DownloadInvoiceView,PatientInvoicesCompatibilityView,
     AppointmentPaymentIntentView,
-    StripeWebhookView,
+    StripeWebhookView, PatientSpecificInvoicesView, SimplePatientInvoicesView,
 )
 
 urlpatterns = [
@@ -45,4 +45,6 @@ urlpatterns = [
     path('patient/compatibility/invoices/', PatientInvoicesCompatibilityView.as_view(), name='patient-invoices-compatibility'),
     path('appointments/<int:appointment_id>/payment-intent/', AppointmentPaymentIntentView.as_view(), name='appointment_payment_intent'),
     path('stripe/webhook/', StripeWebhookView.as_view(), name='stripe_webhook'),
+    path('patient/<int:patient_id>/invoices/', PatientSpecificInvoicesView.as_view(), name='patient-invoices'),
+    path('patient/<int:patient_id>/invoices/simple/', SimplePatientInvoicesView.as_view(), name='patient-invoices-simple'),
 ]

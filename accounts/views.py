@@ -21,6 +21,8 @@ from .models import User, Manager, Medecin, PermissionEnum, Patient, Receptionni
 from medical.models import MedicalFile
 from .forms import SimpleUserCreationForm
 from django.contrib import messages
+from .serializers import PatientSimpleSerializer
+
 
 class LoginView(TokenObtainPairView):
     permission_classes = []
@@ -235,6 +237,11 @@ def list_medecins_view(request):
     medecins = Medecin.objects.all()
     serializer = MedecinSerializer(medecins, many=True)
     return Response(serializer.data)
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def patient_count_view(request):
+    count = Patient.objects.count()
+    return Response({'count': count})
 # === PATIENTS ===
 @api_view(['POST'])
 @permission_classes([IsAuthenticated, HasEnumPermission])
@@ -454,3 +461,75 @@ class LogoutView(APIView):
         except Exception as e:
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
+class PatientDetailForStaffView(generics.RetrieveAPIView):
+    """Vue POUR LE STAFF (réceptionnistes, managers) pour voir un patient"""
+    serializer_class = PatientSerializer
+    permission_classes = [IsAuthenticated]
+    
+    def get_queryset(self):
+        user = self.request.user
+        patient_id = self.kwargs.get('pk')
+        
+        # Pour les réceptionnistes
+        if user.user_type == 'RECEPTIONIST':
+            if hasattr(user, 'clinique') and user.clinique:
+                return Patient.objects.filter(
+                    clinique=user.clinique,
+                    id=patient_id
+                )
+        
+        # Pour les managers
+        elif user.user_type == 'MANAGER':
+            return Patient.objects.filter(
+                clinique__in=user.cliniques_administrees.all(),
+                id=patient_id
+            )
+        
+        # Pour les admins
+        elif user.is_staff or user.is_superuser:
+            return Patient.objects.filter(id=patient_id)
+        
+        return Patient.objects.none()
+    
+    def retrieve(self, request, *args, **kwargs):
+        try:
+            instance = self.get_object()
+            serializer = self.get_serializer(instance)
+            return Response(serializer.data)
+        except Patient.DoesNotExist:
+            return Response(
+                {"detail": "Patient non trouvé ou accès refusé."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+
+class PatientDetailForStaffSimpleView(generics.GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    
+    def get(self, request, pk):
+        user = request.user
+        
+        try:
+            # Trouver le patient (simplifié)
+            if user.user_type == 'RECEPTIONIST':
+                patient = Patient.objects.get(id=pk, clinique=user.clinique)
+            elif user.user_type == 'MANAGER':
+                patient = Patient.objects.get(id=pk, clinique__in=user.cliniques_administrees.all())
+            else:
+                patient = Patient.objects.get(id=pk)
+            
+            # ✅ RETOURNER SEULEMENT LES CHAMPS ESSENTIELS
+            return Response({
+                "id": patient.id,
+                "firstname": patient.firstname,
+                "lastname": patient.lastname,
+                "email": patient.email,
+                "phone": patient.phone,
+                "clinique": {
+                    "id": patient.clinique.id if patient.clinique else None,
+                    "name": patient.clinique.name if patient.clinique else None
+                }
+            })
+            
+        except Patient.DoesNotExist:
+            return Response({"error": "Patient non trouvé"}, status=404)

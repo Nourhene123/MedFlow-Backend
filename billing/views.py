@@ -55,6 +55,7 @@ class InvoiceFilter(django_filters.FilterSet):
         method='filter_payment_status',
         choices=[('PAID', 'Payé'), ('UNPAID', 'Impayé')]
     )
+    patient_id = django_filters.NumberFilter(field_name='patient__id', lookup_expr='exact')
     
     class Meta:
         model = Invoice
@@ -74,6 +75,7 @@ class InvoiceFilter(django_filters.FilterSet):
         return queryset
 
 # ==================== LISTE DES FACTURES AVEC FILTRES AVANCÉS ====================
+# ==================== LISTE DES FACTURES AVEC FILTRES AVANCÉS ====================
 class InvoiceListView(generics.ListAPIView):
     serializer_class = InvoiceListSerializer
     permission_classes = [IsAuthenticated, HasEnumPermission]
@@ -89,6 +91,16 @@ class InvoiceListView(generics.ListAPIView):
     def get_queryset(self):
         user = self.request.user
         qs = Invoice.objects.select_related('patient', 'clinique', 'issued_by').prefetch_related('items')
+
+        # ✅ FILTRAGE PAR PATIENT - CORRECTION
+        # Le paramètre peut arriver comme 'patient' ou 'patient_id' selon le frontend
+        patient_param = self.request.query_params.get('patient')
+        if not patient_param:
+            patient_param = self.request.query_params.get('patient_id')
+            
+        if patient_param and patient_param.isdigit():
+            qs = qs.filter(patient_id=int(patient_param))
+            print(f"✅ Filtrage par patient_id: {patient_param}")  # Pour debug
 
         if user.user_type == 'MANAGER':
             qs = qs.filter(clinique__in=user.cliniques_administrees.all())
@@ -113,6 +125,7 @@ class InvoiceListView(generics.ListAPIView):
             year_ago = now - timedelta(days=365)
             qs = qs.filter(date_emission__gte=year_ago)
 
+        print(f"✅ Nombre de factures après filtrage: {qs.count()}")  # Pour debug
         return qs
 
 # ==================== ALIAS POUR /api/invoices/list/ ====================
@@ -1101,3 +1114,70 @@ class PatientInvoicesCompatibilityView(generics.ListAPIView):
                 {"detail": "Erreur lors du chargement des factures"}, 
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )    
+        
+    # ==================== FACTURES PAR PATIENT SPÉCIFIQUE ====================
+class PatientSpecificInvoicesView(generics.ListAPIView):
+    """
+    Vue SPÉCIFIQUE pour récupérer les factures d'un patient particulier.
+    Compatible avec votre code existant.
+    """
+    serializer_class = InvoiceListSerializer
+    permission_classes = [IsAuthenticated, HasEnumPermission]
+    
+    def get_required_permission_for_action(self):
+        return PermissionEnum.MANAGE_BILLING.value
+    
+    def get_queryset(self):
+        user = self.request.user
+        patient_id = self.kwargs.get('patient_id')  # Récupéré de l'URL
+        
+        # Construire le queryset de base
+        qs = Invoice.objects.select_related('patient', 'clinique', 'issued_by').prefetch_related('items')
+        
+        # Filtrer par patient
+        qs = qs.filter(patient_id=patient_id)
+        
+        # Appliquer les permissions de clinique (comme dans InvoiceListView)
+        if user.user_type == 'MANAGER':
+            qs = qs.filter(clinique__in=user.cliniques_administrees.all())
+        elif hasattr(user, 'clinique') and user.clinique:
+            qs = qs.filter(clinique=user.clinique)
+        else:
+            return Invoice.objects.none()
+        
+        # Trier par date d'émission décroissante
+        return qs.order_by('-date_emission')
+
+# ==================== FACTURES PAR PATIENT (ENDPOINT SIMPLE) ====================
+class SimplePatientInvoicesView(generics.ListAPIView):
+    """
+    Version SIMPLIFIÉE pour récupérer les factures d'un patient
+    Utilise l'ID du patient dans l'URL
+    """
+    serializer_class = InvoiceListSerializer
+    permission_classes = [IsAuthenticated]
+    
+    def get_queryset(self):
+        user = self.request.user
+        patient_id = self.kwargs.get('patient_id')
+        
+        if not patient_id:
+            return Invoice.objects.none()
+        
+        # Vérifier les permissions
+        if user.user_type == 'MANAGER':
+            # Manager peut voir toutes les factures de ses cliniques
+            return Invoice.objects.filter(
+                patient_id=patient_id,
+                clinique__in=user.cliniques_administrees.all()
+            ).select_related('patient', 'clinique').order_by('-date_emission')
+            
+        elif user.user_type == 'RECEPTIONIST':
+            # Réceptionniste peut voir les factures de sa clinique
+            if hasattr(user, 'clinique') and user.clinique:
+                return Invoice.objects.filter(
+                    patient_id=patient_id,
+                    clinique=user.clinique
+                ).select_related('patient', 'clinique').order_by('-date_emission')
+        
+        return Invoice.objects.none()    
