@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     'medical',
     'appointment',
     'billing',
+    'AiAssistant.apps.AiAssistantConfig',
     'rest_framework',          
     'rest_framework_simplejwt',
     #WebSocket  
@@ -204,3 +205,5 @@ STATIC_ROOT = os.path.join(BASE_DIR,'staticfiles')
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 STRIPE_SECRET_KEY="STRIPE_SECRET_KEY_REMOVED"
 STRIPE_WEBHOOK_SECRET ="STRIPE_WEBHOOK_SECRET_REMOVED"
+
+BIOMISTRAL_MODEL = 'BioMistral/BioMistral-7B'
